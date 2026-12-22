@@ -6,11 +6,10 @@ import {
   ArrowRight,
   ArrowUp,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Eye,
   EyeOff,
   Lightbulb,
+  Network,
   Plus,
   RotateCcw,
   Trash2,
@@ -40,11 +39,11 @@ interface MicroOpsViewProps {
   onRecordResult: (problemId: string, result: GradingResult) => void;
 }
 
-const FILTER_OPTIONS: { id: FilterId; label: string }[] = [
-  { id: 'all', label: 'All (16)' },
-  { id: 'tut9', label: 'Tutorial #9 (6)' },
-  { id: 'ext', label: 'External (4)' },
-  { id: 'extra', label: 'Extra (6)' },
+const FILTER_OPTIONS: { id: FilterId; label: string; shortLabel: string }[] = [
+  { id: 'all', label: 'All (16)', shortLabel: 'All' },
+  { id: 'tut9', label: 'Tut #9 (6)', shortLabel: 'Tut #9' },
+  { id: 'ext', label: 'External (4)', shortLabel: 'Ext' },
+  { id: 'extra', label: 'Extra (6)', shortLabel: 'Extra' },
 ];
 
 function makeBlankStep(idSuffix: string | number): UserStepInput {
@@ -61,6 +60,12 @@ function getSourceFilter(problem: MicroOpsProblem): FilterId {
   return 'extra';
 }
 
+function shortChipLabel(tok: string): string {
+  return tok
+    .replace('IR-Address', 'IR-Add')
+    .replace('Memory', 'Mem');
+}
+
 export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
   const [filter, setFilter] = useState<FilterId>('all');
   const [selectedId, setSelectedId] = useState<string>(MICRO_OPS_PROBLEMS[0].id);
@@ -69,9 +74,9 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
   const [freeTextDrafts, setFreeTextDrafts] = useState<Record<string, string>>({});
   const [activeStepIdx, setActiveStepIdx] = useState<number>(0);
 
-  // Quick-builder picker state
-  const [pickedDest, setPickedDest] = useState<string>('MAR');
+  // Source FIRST -> Destination SECOND, both start UNSELECTED and auto-reset after adding
   const [pickedSrc, setPickedSrc] = useState<string>('');
+  const [pickedDest, setPickedDest] = useState<string>('');
   const [customSrc, setCustomSrc] = useState<string>('');
 
   // Toggles & results
@@ -111,12 +116,20 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
   const gradingResult = results[problem.id] ?? null;
 
   const solvedCount = useMemo(
-    () =>
-      MICRO_OPS_PROBLEMS.filter((p) => progress[p.id]?.isPerfect).length,
+    () => MICRO_OPS_PROBLEMS.filter((p) => progress[p.id]?.isPerfect).length,
     [progress]
   );
 
-  // Determine which control signals to highlight on the diagram
+  // Split signals neatly into Bus Gates (C1..C12) and Mem/ALU (CR, CW, Cadd...)
+  const busSignals = useMemo(
+    () => (problem.signalChips ?? []).filter((s) => /^C\d+$/.test(s)),
+    [problem.signalChips]
+  );
+  const fnSignals = useMemo(
+    () => (problem.signalChips ?? []).filter((s) => !/^C\d+$/.test(s)),
+    [problem.signalChips]
+  );
+
   const diagramSignals = useMemo(() => {
     if (problem.model !== 'bus-ctrl') return [];
     if (showModel && highlightedModelStep !== null) {
@@ -126,8 +139,7 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
   }, [problem, showModel, highlightedModelStep, activeStep]);
 
   const setStepsForCurrent = (nextSteps: UserStepInput[]) => {
-    const normalized =
-      nextSteps.length > 0 ? nextSteps : [makeBlankStep('empty')];
+    const normalized = nextSteps.length > 0 ? nextSteps : [makeBlankStep('empty')];
     setDrafts((prev) => ({ ...prev, [problem.id]: normalized }));
     setFreeTextDrafts((prev) => ({
       ...prev,
@@ -135,16 +147,20 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
     }));
   };
 
+  const resetBuilderSelection = () => {
+    setPickedSrc('');
+    setPickedDest('');
+    setCustomSrc('');
+  };
+
   const selectProblem = (nextProblem: MicroOpsProblem) => {
     setSelectedId(nextProblem.id);
     setActiveStepIdx(0);
-    setPickedDest(nextProblem.destChips[0] ?? 'MAR');
-    setPickedSrc('');
-    setCustomSrc('');
+    resetBuilderSelection();
     setShowHint(false);
     setShowModel(false);
     setHighlightedModelStep(null);
-    setShowDiagramMobile(nextProblem.model === 'bus-ctrl');
+    setShowDiagramMobile(false);
   };
 
   const handleFilterChange = (nextFilter: FilterId) => {
@@ -174,17 +190,41 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
     setMode(nextMode);
   };
 
-  const handleAddOpToActiveStep = (explicitSrc?: string) => {
-    const sourceVal = (explicitSrc ?? (customSrc.trim() || pickedSrc)).trim();
-    if (!pickedDest || !sourceVal) return;
-    const newOp = buildOpString(pickedDest, sourceVal);
+  const commitOp = (destVal: string, srcVal: string) => {
+    const cleanDest = destVal.trim();
+    const cleanSrc = srcVal.trim();
+    if (!cleanDest || !cleanSrc) return;
+    const newOp = buildOpString(cleanDest, cleanSrc);
     const next = steps.map((s, i) =>
       i === safeActiveIdx ? { ...s, ops: [...s.ops, newOp] } : s
     );
     setStepsForCurrent(next);
-    setCustomSrc('');
-    setPickedSrc('');
+    // Clear BOTH source and destination after every add
+    resetBuilderSelection();
     setHighlightedModelStep(null);
+  };
+
+  const effectiveSrc = customSrc.trim() || pickedSrc;
+
+  const handlePickSource = (src: string) => {
+    if (pickedSrc === src && !customSrc.trim()) {
+      setPickedSrc('');
+      return;
+    }
+    setCustomSrc('');
+    if (pickedDest) {
+      commitOp(pickedDest, src);
+    } else {
+      setPickedSrc(src);
+    }
+  };
+
+  const handlePickDest = (dest: string) => {
+    if (effectiveSrc) {
+      commitOp(dest, effectiveSrc);
+      return;
+    }
+    setPickedDest((prev) => (prev === dest ? '' : dest));
   };
 
   const handleRemoveOp = (stepIdx: number, opIdx: number) => {
@@ -211,17 +251,20 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
     const next = [...steps, makeBlankStep(steps.length + 1)];
     setStepsForCurrent(next);
     setActiveStepIdx(next.length - 1);
+    resetBuilderSelection();
   };
 
   const handleDeleteStep = (stepIdx: number) => {
     if (steps.length <= 1) {
       setStepsForCurrent([makeBlankStep('reset')]);
       setActiveStepIdx(0);
+      resetBuilderSelection();
       return;
     }
     const next = steps.filter((_, i) => i !== stepIdx);
     setStepsForCurrent(next);
     setActiveStepIdx((prev) => Math.max(0, Math.min(prev, next.length - 1)));
+    resetBuilderSelection();
   };
 
   const handleMoveStep = (stepIdx: number, delta: -1 | 1) => {
@@ -248,7 +291,9 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
     const el = textareaRef.current;
     const current = freeText;
     if (!el) {
-      handleFreeTextChange(`${current}${current.endsWith(' ') || !current ? '' : ' '}${token}`);
+      handleFreeTextChange(
+        `${current}${current.endsWith(' ') || !current ? '' : ' '}${token}`
+      );
       return;
     }
     const start = el.selectionStart ?? current.length;
@@ -263,8 +308,7 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
   };
 
   const handleCheckAnswer = () => {
-    const stepsToGrade =
-      mode === 'text' ? parseFreeTextToSteps(freeText) : steps;
+    const stepsToGrade = mode === 'text' ? parseFreeTextToSteps(freeText) : steps;
     if (mode === 'text') {
       const normalized =
         stepsToGrade.length > 0 ? stepsToGrade : [makeBlankStep('empty')];
@@ -285,8 +329,7 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
     setDrafts((prev) => ({ ...prev, [problem.id]: fresh }));
     setFreeTextDrafts((prev) => ({ ...prev, [problem.id]: 't1: ' }));
     setActiveStepIdx(0);
-    setPickedSrc('');
-    setCustomSrc('');
+    resetBuilderSelection();
     setHighlightedModelStep(null);
     setResults((prev) => {
       const next = { ...prev };
@@ -310,54 +353,43 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
   const problemProgress = progress[problem.id];
 
   return (
-    <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
-      {/* Compact top bar */}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight text-[#1E293B] sm:text-xl">
-            Micro-Ops &amp; Control Signals
-          </h1>
-          <p className="mt-0.5 text-xs text-[#475569] sm:text-sm">
-            Build single-bus micro-operations step by step with live rule checking and partial credit.
-          </p>
+    <div className="mx-auto max-w-6xl px-2.5 py-2.5 sm:px-6 sm:py-5">
+      {/* Compact single-row filter bar + solved counter (no bloated intro banner) */}
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1 overflow-x-auto no-scrollbar">
+          {FILTER_OPTIONS.map((opt) => {
+            const active = filter === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleFilterChange(opt.id)}
+                className={`min-h-[30px] rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 sm:px-3 sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] ${
+                  active
+                    ? 'border-[#0F766E] bg-[#0F766E] text-white'
+                    : 'border-[#E6E2D8] bg-white text-[#475569] hover:border-[#0F766E] hover:text-[#0F766E]'
+                }`}
+              >
+                <span className="sm:hidden">{opt.shortLabel}</span>
+                <span className="hidden sm:inline">{opt.label}</span>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="flex items-center gap-3 self-start sm:self-auto">
-          <div className="rounded-lg border border-[#E6E2D8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1E293B] tabular-nums">
-            <span className="text-[#0F766E]">{solvedCount}</span> / {MICRO_OPS_PROBLEMS.length} solved
-          </div>
+        <div className="shrink-0 rounded-md border border-[#E6E2D8] bg-white px-2 py-1 text-[11px] font-semibold text-[#1E293B] tabular-nums sm:px-2.5 sm:text-xs">
+          <span className="text-[#0F766E]">{solvedCount}</span>/{MICRO_OPS_PROBLEMS.length}
         </div>
       </div>
 
-      {/* Filter row */}
-      <div className="mb-4 flex flex-wrap items-center gap-1.5">
-        {FILTER_OPTIONS.map((opt) => {
-          const active = filter === opt.id;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => handleFilterChange(opt.id)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] ${
-                active
-                  ? 'border-[#0F766E] bg-[#0F766E] text-white'
-                  : 'border-[#E6E2D8] bg-white text-[#475569] hover:border-[#0F766E] hover:text-[#0F766E]'
-              }`}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Mobile problem selector */}
-      <div className="mb-4 flex items-center gap-2 lg:hidden">
+      {/* Compact mobile problem selector */}
+      <div className="mb-2.5 flex items-center gap-1.5 lg:hidden">
         <button
           type="button"
           onClick={goPrev}
           disabled={currentIdxInFilter <= 0}
           aria-label="Previous problem"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E6E2D8] bg-white text-[#1E293B] disabled:opacity-40"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E6E2D8] bg-white text-[#1E293B] disabled:opacity-35"
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
@@ -368,7 +400,7 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
             const found = MICRO_OPS_PROBLEMS.find((p) => p.id === e.target.value);
             if (found) selectProblem(found);
           }}
-          className="h-10 min-w-0 flex-1 rounded-lg border border-[#E6E2D8] bg-white px-3 text-sm font-medium text-[#1E293B] focus:border-[#0F766E] focus:outline-none"
+          className="h-9 min-w-0 flex-1 rounded-lg border border-[#E6E2D8] bg-white px-2.5 text-xs font-semibold text-[#1E293B] focus:border-[#0F766E] focus:outline-none"
         >
           {filteredProblems.map((p) => {
             const rec = progress[p.id];
@@ -376,7 +408,7 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
             return (
               <option key={p.id} value={p.id}>
                 {mark}
-                {p.title} ({p.sourceLabel})
+                {p.title}
               </option>
             );
           })}
@@ -386,20 +418,20 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
           onClick={goNext}
           disabled={currentIdxInFilter >= filteredProblems.length - 1}
           aria-label="Next problem"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E6E2D8] bg-white text-[#1E293B] disabled:opacity-40"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E6E2D8] bg-white text-[#1E293B] disabled:opacity-35"
         >
           <ArrowRight className="h-4 w-4" />
         </button>
       </div>
 
       {/* Main layout: sidebar on lg+, full workspace */}
-      <div className="grid gap-4 lg:grid-cols-[260px_1fr] lg:items-start">
+      <div className="grid gap-3 lg:grid-cols-[250px_1fr] lg:items-start lg:gap-4">
         {/* Desktop problem sidebar */}
         <aside className="hidden lg:block sticky top-18 rounded-xl border border-[#E6E2D8] bg-white overflow-hidden">
-          <div className="border-b border-[#E6E2D8] bg-[#FAF8F5] px-3.5 py-2.5 text-xs font-semibold text-[#475569]">
+          <div className="border-b border-[#E6E2D8] bg-[#FAF8F5] px-3.5 py-2 text-xs font-semibold text-[#475569]">
             Problems ({filteredProblems.length})
           </div>
-          <div className="max-h-[calc(100vh-160px)] overflow-y-auto divide-y divide-[#F1EDE4]">
+          <div className="max-h-[calc(100vh-140px)] overflow-y-auto divide-y divide-[#F1EDE4]">
             {filteredProblems.map((p) => {
               const active = p.id === problem.id;
               const rec = progress[p.id];
@@ -441,75 +473,45 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
         </aside>
 
         {/* Active Problem Workspace */}
-        <section className="min-w-0 space-y-4">
-          <div className="rounded-xl border border-[#E6E2D8] bg-white p-4 sm:p-5">
-            {/* Problem header */}
-            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#F1EDE4] pb-3">
+        <section className="min-w-0 space-y-3">
+          <div className="rounded-xl border border-[#E6E2D8] bg-white p-3 sm:p-4">
+            {/* Compact problem header */}
+            <div className="flex items-start justify-between gap-2 border-b border-[#F1EDE4] pb-2">
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-[#64748B]">
+                <div className="flex flex-wrap items-center gap-x-1.5 text-[10.5px] font-semibold text-[#64748B] sm:text-[11px]">
                   <span className="text-[#0F766E]">{problem.sourceLabel}</span>
-                  <span>· {problem.category}</span>
-                  <span>· {problem.steps.length} target steps</span>
+                  <span>· {problem.steps.length} steps</span>
                   {problem.requiresSignals && (
-                    <span className="text-[#B45309]">· Control signals required</span>
+                    <span className="text-[#B45309]">· + Signals</span>
                   )}
                 </div>
-                <h2 className="mt-1 font-mono text-base font-bold text-[#1E293B] sm:text-lg">
+                <h2 className="mt-0.5 font-mono text-sm font-bold text-[#1E293B] sm:text-base">
                   {problem.title}
                 </h2>
-                <p className="text-xs text-[#64748B]">{problem.subtitle}</p>
               </div>
 
               {problemProgress && (
-                <div
-                  className={`shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold tabular-nums ${
+                <span
+                  className={`shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                     problemProgress.isPerfect
                       ? 'border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]'
                       : 'border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]'
                   }`}
                 >
-                  Best: {problemProgress.bestScore}%
-                </div>
+                  {problemProgress.bestScore}%
+                </span>
               )}
             </div>
 
-            <p className="mt-3 text-sm leading-relaxed text-[#334155]">
+            <p className="mt-2 text-xs leading-snug text-[#475569] sm:text-[13px] sm:leading-relaxed">
               {problem.prompt}
             </p>
 
-            {/* Mobile / Tablet collapsible diagram toggle */}
-            <div className="mt-3 xl:hidden">
-              <button
-                type="button"
-                onClick={() => setShowDiagramMobile((v) => !v)}
-                className="flex w-full items-center justify-between rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] px-3 py-2 text-xs font-semibold text-[#1E293B]"
-              >
-                <span>
-                  {showDiagramMobile ? 'Hide' : 'Show'} CPU Bus Reference Diagram
-                  {problem.model === 'bus-ctrl' ? ' (C1–C12)' : ' (R0, R1, SP)'}
-                </span>
-                {showDiagramMobile ? (
-                  <ChevronUp className="h-4 w-4 text-[#64748B]" />
-                ) : (
-                  <ChevronDown className="h-4 w-4 text-[#64748B]" />
-                )}
-              </button>
-              {showDiagramMobile && (
-                <div className="mt-2">
-                  <MicroOpsDiagram
-                    model={problem.model}
-                    activeSignals={diagramSignals}
-                    compact
-                  />
-                </div>
-              )}
-            </div>
-
             {/* Editor + side-by-side diagram on xl */}
-            <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_250px] xl:items-start">
-              <div className="min-w-0 space-y-4">
-                {/* Mode toggle + helper rules hint */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="mt-3 grid gap-3 xl:grid-cols-[1fr_245px] xl:items-start xl:gap-4">
+              <div className="min-w-0 space-y-2.5">
+                {/* Mode toggle + compact Diagram toggle on < xl */}
+                <div className="flex items-center justify-between gap-2">
                   <div
                     role="tablist"
                     aria-label="Answer input mode"
@@ -520,20 +522,20 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                       role="tab"
                       aria-selected={mode === 'builder'}
                       onClick={() => handleModeSwitch('builder')}
-                      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors sm:px-3 ${
                         mode === 'builder'
                           ? 'bg-white text-[#0F766E] shadow-xs'
                           : 'text-[#475569] hover:text-[#1E293B]'
                       }`}
                     >
-                      Block Builder
+                      Builder
                     </button>
                     <button
                       type="button"
                       role="tab"
                       aria-selected={mode === 'text'}
                       onClick={() => handleModeSwitch('text')}
-                      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors sm:px-3 ${
                         mode === 'text'
                           ? 'bg-white text-[#0F766E] shadow-xs'
                           : 'text-[#475569] hover:text-[#1E293B]'
@@ -543,15 +545,35 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                     </button>
                   </div>
 
-                  <p className="text-[11px] text-[#64748B]">
-                    Rules: 1 internal bus source · 1 ALU op · 1 Mem access · MAR before Mem
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowDiagramMobile((v) => !v)}
+                    className={`inline-flex xl:hidden items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      showDiagramMobile
+                        ? 'border-[#0F766E] bg-[#F0FDFA] text-[#0F766E]'
+                        : 'border-[#E6E2D8] bg-white text-[#475569]'
+                    }`}
+                  >
+                    <Network className="h-3.5 w-3.5" />
+                    <span>{showDiagramMobile ? 'Hide Diagram' : 'Diagram'}</span>
+                  </button>
                 </div>
 
+                {/* Collapsible mobile diagram */}
+                {showDiagramMobile && (
+                  <div className="xl:hidden">
+                    <MicroOpsDiagram
+                      model={problem.model}
+                      activeSignals={diagramSignals}
+                      compact
+                    />
+                  </div>
+                )}
+
                 {mode === 'builder' ? (
-                  <div className="space-y-3">
-                    {/* Time-slot selector */}
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="space-y-2.5">
+                    {/* Time-slot selector row */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
                       {steps.map((s, idx) => {
                         const isActive = idx === safeActiveIdx;
                         const filled = s.ops.length > 0 || s.signals.length > 0;
@@ -559,18 +581,21 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                           <button
                             key={s.id}
                             type="button"
-                            onClick={() => setActiveStepIdx(idx)}
-                            className={`min-h-[34px] rounded-lg border px-3 py-1 font-mono text-xs font-semibold transition-colors ${
+                            onClick={() => {
+                              setActiveStepIdx(idx);
+                              resetBuilderSelection();
+                            }}
+                            className={`min-h-[32px] shrink-0 rounded-md border px-2.5 font-mono text-xs font-semibold transition-colors ${
                               isActive
                                 ? 'border-[#0F766E] bg-[#0F766E] text-white'
                                 : filled
-                                ? 'border-[#CBD5E1] bg-white text-[#1E293B] hover:border-[#0F766E]'
-                                : 'border-dashed border-[#CBD5E1] bg-[#FAF8F5] text-[#64748B] hover:border-[#0F766E]'
+                                ? 'border-[#CBD5E1] bg-white text-[#1E293B]'
+                                : 'border-dashed border-[#CBD5E1] bg-[#FAF8F5] text-[#64748B]'
                             }`}
                           >
                             t{idx + 1}
                             {s.ops.length > 0 && (
-                              <span className="ml-1 opacity-75">({s.ops.length})</span>
+                              <span className="ml-1 opacity-75">·{s.ops.length}</span>
                             )}
                           </button>
                         );
@@ -578,26 +603,55 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                       <button
                         type="button"
                         onClick={handleAddStep}
-                        className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-dashed border-[#0F766E] bg-[#F0FDFA] px-2.5 py-1 text-xs font-semibold text-[#0F766E] transition-colors hover:bg-[#CCFBF1]"
+                        className="inline-flex min-h-[32px] shrink-0 items-center gap-0.5 rounded-md border border-dashed border-[#0F766E] bg-[#F0FDFA] px-2.5 text-xs font-semibold text-[#0F766E] hover:bg-[#CCFBF1]"
                       >
                         <Plus className="h-3.5 w-3.5" />
                         <span>Step</span>
                       </button>
                     </div>
 
-                    {/* Active step composer */}
-                    <div className="rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] p-3 space-y-3">
+                    {/* Active step composer: SOURCE FIRST -> DESTINATION SECOND -> AUTO RESET */}
+                    <div className="rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] p-2.5 sm:p-3 space-y-2.5">
+                      {/* Composer header + live pending selection preview */}
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs font-bold text-[#0F766E]">
-                          Editing t{safeActiveIdx + 1}
-                        </span>
-                        <div className="flex items-center gap-1">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="shrink-0 font-mono text-xs font-bold text-[#0F766E]">
+                            t{safeActiveIdx + 1}:
+                          </span>
+                          <span className="truncate font-mono text-xs font-semibold text-[#334155]">
+                            {pickedDest || effectiveSrc ? (
+                              <>
+                                <span
+                                  className={
+                                    pickedDest ? 'text-[#0F766E]' : 'text-[#94A3B8]'
+                                  }
+                                >
+                                  {pickedDest ? shortChipLabel(pickedDest) : 'Dest?'}
+                                </span>
+                                <span className="mx-1 text-[#64748B]">←</span>
+                                <span
+                                  className={
+                                    effectiveSrc ? 'text-[#0F766E]' : 'text-[#94A3B8]'
+                                  }
+                                >
+                                  {effectiveSrc ? shortChipLabel(effectiveSrc) : 'Source?'}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="font-sans font-normal text-[#64748B]">
+                                Pick source, then destination
+                              </span>
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1">
                           <button
                             type="button"
                             onClick={() => handleMoveStep(safeActiveIdx, -1)}
                             disabled={safeActiveIdx === 0}
                             aria-label="Move step up"
-                            className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#E6E2D8] bg-white text-[#475569] hover:border-[#0F766E] disabled:opacity-35"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#E6E2D8] bg-white text-[#475569] disabled:opacity-35"
                           >
                             <ArrowUp className="h-3.5 w-3.5" />
                           </button>
@@ -606,7 +660,7 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                             onClick={() => handleMoveStep(safeActiveIdx, 1)}
                             disabled={safeActiveIdx >= steps.length - 1}
                             aria-label="Move step down"
-                            className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#E6E2D8] bg-white text-[#475569] hover:border-[#0F766E] disabled:opacity-35"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#E6E2D8] bg-white text-[#475569] disabled:opacity-35"
                           >
                             <ArrowDown className="h-3.5 w-3.5" />
                           </button>
@@ -614,115 +668,144 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                             type="button"
                             onClick={() => handleDeleteStep(safeActiveIdx)}
                             aria-label="Remove step"
-                            className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#E6E2D8] bg-white text-[#E11D48] hover:border-[#E11D48] hover:bg-[#FFF1F2]"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded border border-[#E6E2D8] bg-white text-[#E11D48] hover:bg-[#FFF1F2]"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
 
-                      {/* Destination picker */}
+                      {/* 1. SOURCE grid */}
                       <div>
-                        <p className="mb-1.5 text-[11px] font-semibold text-[#475569]">
-                          1. Destination
+                        <div className="mb-1 flex items-center justify-between">
+                          <p className="text-[11px] font-semibold text-[#475569]">
+                            1. Source
+                          </p>
+                          {(pickedSrc || pickedDest || customSrc) && (
+                            <button
+                              type="button"
+                              onClick={resetBuilderSelection}
+                              className="text-[10.5px] font-semibold text-[#64748B] hover:text-[#0F766E]"
+                            >
+                              Clear pick
+                            </button>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                          {problem.srcChips.map((src) => {
+                            const selected = pickedSrc === src && !customSrc.trim();
+                            return (
+                              <button
+                                key={src}
+                                type="button"
+                                onClick={() => handlePickSource(src)}
+                                className={`min-h-[34px] rounded-lg border px-2 font-mono text-xs font-semibold transition-colors truncate ${
+                                  selected
+                                    ? 'border-[#0F766E] bg-[#0F766E] text-white'
+                                    : 'border-[#CBD5E1] bg-white text-[#1E293B] hover:border-[#0F766E]'
+                                }`}
+                              >
+                                {shortChipLabel(src)}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {/* Compact custom source row */}
+                        <div className="mt-1.5 flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={customSrc}
+                            onChange={(e) => {
+                              setCustomSrc(e.target.value);
+                              if (e.target.value.trim()) setPickedSrc('');
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && pickedDest && customSrc.trim()) {
+                                e.preventDefault();
+                                commitOp(pickedDest, customSrc);
+                              }
+                            }}
+                            placeholder="Custom source (e.g. [Y] + [MBR])"
+                            className="h-8 min-w-0 flex-1 rounded-lg border border-[#E6E2D8] bg-white px-2.5 font-mono text-[11.5px] text-[#1E293B] placeholder:font-sans placeholder:text-[#94A3B8] focus:border-[#0F766E] focus:outline-none"
+                          />
+                          {pickedDest && effectiveSrc && (
+                            <button
+                              type="button"
+                              onClick={() => commitOp(pickedDest, effectiveSrc)}
+                              className="h-8 shrink-0 rounded-lg bg-[#0F766E] px-2.5 text-xs font-semibold text-white"
+                            >
+                              Add
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 2. DESTINATION uniform grid */}
+                      <div>
+                        <p className="mb-1 text-[11px] font-semibold text-[#475569]">
+                          2. Destination
                         </p>
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">
                           {problem.destChips.map((dest) => {
                             const selected = pickedDest === dest;
                             return (
                               <button
                                 key={dest}
                                 type="button"
-                                onClick={() => setPickedDest(dest)}
-                                className={`min-h-[32px] rounded-md border px-2.5 font-mono text-xs font-semibold transition-colors ${
+                                onClick={() => handlePickDest(dest)}
+                                className={`min-h-[34px] rounded-lg border px-1 font-mono text-[11.5px] font-semibold transition-colors truncate ${
                                   selected
                                     ? 'border-[#0F766E] bg-[#0F766E] text-white'
+                                    : effectiveSrc
+                                    ? 'border-[#0F766E]/45 bg-[#F0FDFA] text-[#0F766E] hover:bg-[#CCFBF1]'
                                     : 'border-[#E6E2D8] bg-white text-[#1E293B] hover:border-[#0F766E]'
                                 }`}
                               >
-                                {dest}
+                                {shortChipLabel(dest)}
                               </button>
                             );
                           })}
                         </div>
                       </div>
 
-                      {/* Source / Operation picker */}
-                      <div>
-                        <p className="mb-1.5 text-[11px] font-semibold text-[#475569]">
-                          2. Source / Operation (tap to add{' '}
-                          <span className="font-mono text-[#0F766E]">
-                            {pickedDest} ← …
-                          </span>
-                          )
-                        </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {problem.srcChips.map((src) => {
-                            const active = pickedSrc === src;
-                            return (
-                              <button
-                                key={src}
-                                type="button"
-                                onClick={() => handleAddOpToActiveStep(src)}
-                                className={`min-h-[32px] rounded-md border px-2.5 font-mono text-xs font-medium transition-colors ${
-                                  active
-                                    ? 'border-[#0F766E] bg-[#CCFBF1] text-[#0F766E]'
-                                    : 'border-[#CBD5E1] bg-white text-[#1E293B] hover:border-[#0F766E] hover:bg-[#F0FDFA]'
-                                }`}
-                              >
-                                ← {src}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        {/* Custom free-form expression row */}
-                        <div className="mt-2 flex items-center gap-2">
-                          <span className="shrink-0 font-mono text-xs font-semibold text-[#475569]">
-                            {pickedDest} ←
-                          </span>
-                          <input
-                            type="text"
-                            value={customSrc}
-                            onChange={(e) => setCustomSrc(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleAddOpToActiveStep();
-                              }
-                            }}
-                            placeholder="Or type custom source, e.g. [Y] + [MBR]"
-                            className="h-9 min-w-0 flex-1 rounded-lg border border-[#E6E2D8] bg-white px-2.5 font-mono text-xs text-[#1E293B] placeholder:font-sans placeholder:text-[#94A3B8] focus:border-[#0F766E] focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleAddOpToActiveStep()}
-                            disabled={!customSrc.trim() && !pickedSrc}
-                            className="h-9 shrink-0 rounded-lg bg-[#0F766E] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#115E59] disabled:opacity-40"
-                          >
-                            Add
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Control signals toggle grid for bus-ctrl problems */}
-                      {problem.requiresSignals && problem.signalChips && (
-                        <div className="border-t border-[#E6E2D8] pt-3">
-                          <p className="mb-1.5 text-[11px] font-semibold text-[#475569]">
-                            3. Active Control Signals for t{safeActiveIdx + 1}
+                      {/* 3. Control Signals grouped neatly for bus-ctrl problems */}
+                      {problem.requiresSignals && (
+                        <div className="border-t border-[#E6E2D8] pt-2.5 space-y-1.5">
+                          <p className="text-[11px] font-semibold text-[#475569]">
+                            3. Control Signals (t{safeActiveIdx + 1})
                           </p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {problem.signalChips.map((sig) => {
+                          <div className="grid grid-cols-6 gap-1">
+                            {busSignals.map((sig) => {
                               const active = activeStep.signals.includes(sig);
                               return (
                                 <button
                                   key={sig}
                                   type="button"
                                   onClick={() => handleToggleSignal(sig)}
-                                  className={`min-h-[32px] min-w-[42px] rounded-md border px-2 font-mono text-xs font-semibold transition-colors ${
+                                  className={`min-h-[32px] rounded-md border font-mono text-[11.5px] font-semibold transition-colors ${
                                     active
                                       ? 'border-[#0F766E] bg-[#0F766E] text-white'
                                       : 'border-[#E6E2D8] bg-white text-[#334155] hover:border-[#0F766E]'
+                                  }`}
+                                >
+                                  {sig}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <div className="grid grid-cols-6 gap-1">
+                            {fnSignals.map((sig) => {
+                              const active = activeStep.signals.includes(sig);
+                              return (
+                                <button
+                                  key={sig}
+                                  type="button"
+                                  onClick={() => handleToggleSignal(sig)}
+                                  className={`min-h-[32px] rounded-md border font-mono text-[11px] font-semibold transition-colors ${
+                                    active
+                                      ? 'border-[#B45309] bg-[#B45309] text-white'
+                                      : 'border-[#E6E2D8] bg-white text-[#334155] hover:border-[#B45309]'
                                   }`}
                                 >
                                   {sig}
@@ -736,25 +819,25 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
 
                     {/* Assembled Sequence Preview */}
                     <div className="rounded-xl border border-[#E6E2D8] bg-white divide-y divide-[#F1EDE4]">
-                      <div className="flex items-center justify-between px-3 py-2 bg-[#FAF8F5] text-[11px] font-semibold text-[#475569]">
-                        <span>Your Sequence ({steps.length} step{steps.length > 1 ? 's' : ''})</span>
-                        <span>Tap a row to edit</span>
-                      </div>
                       {steps.map((s, idx) => {
                         const isSelected = idx === safeActiveIdx;
                         return (
                           <div
                             key={s.id}
-                            onClick={() => setActiveStepIdx(idx)}
+                            onClick={() => {
+                              setActiveStepIdx(idx);
+                              resetBuilderSelection();
+                            }}
                             role="button"
                             tabIndex={0}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter' || e.key === ' ') {
                                 e.preventDefault();
                                 setActiveStepIdx(idx);
+                                resetBuilderSelection();
                               }
                             }}
-                            className={`flex flex-wrap items-start gap-2 px-3 py-2.5 cursor-pointer transition-colors ${
+                            className={`flex flex-wrap items-start gap-2 px-2.5 py-2 cursor-pointer transition-colors ${
                               isSelected ? 'bg-[#F0FDFA]' : 'hover:bg-[#FAF8F5]'
                             }`}
                           >
@@ -768,15 +851,15 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
 
                             <div className="min-w-0 flex-1 space-y-1">
                               {s.ops.length === 0 ? (
-                                <span className="text-xs italic text-[#94A3B8]">
-                                  Empty — select destination and source above
+                                <span className="text-[11.5px] italic text-[#94A3B8]">
+                                  Empty
                                 </span>
                               ) : (
                                 <div className="flex flex-wrap gap-1.5">
                                   {s.ops.map((op, opIdx) => (
                                     <span
                                       key={`${op}-${opIdx}`}
-                                      className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2 py-0.5 font-mono text-xs font-medium text-[#1E293B]"
+                                      className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2 py-0.5 font-mono text-[11.5px] font-medium text-[#1E293B]"
                                     >
                                       <span>{op}</span>
                                       <button
@@ -796,8 +879,8 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                               )}
 
                               {problem.requiresSignals && s.signals.length > 0 && (
-                                <p className="font-mono text-[11px] font-semibold text-[#0F766E]">
-                                  Signals: {s.signals.join(', ')}
+                                <p className="font-mono text-[10.5px] font-semibold text-[#0F766E]">
+                                  {s.signals.join(', ')}
                                 </p>
                               )}
                             </div>
@@ -807,17 +890,17 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {[' ← ', ', ', ' | ', '[PC]', '[MBR]', '[MAR]', '[Y]', '[Z]', 'Memory'].map(
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-1">
+                      {[' ← ', ', ', ' | ', '[PC]', '[MBR]', '[MAR]', '[Y]', '[Z]', 'Mem'].map(
                         (tok) => (
                           <button
                             key={tok}
                             type="button"
                             onClick={() => insertIntoFreeText(tok)}
-                            className="rounded border border-[#E6E2D8] bg-[#FAF8F5] px-2 py-1 font-mono text-xs font-medium text-[#1E293B] hover:border-[#0F766E] hover:text-[#0F766E]"
+                            className="rounded border border-[#E6E2D8] bg-[#FAF8F5] px-2 py-1 font-mono text-[11px] font-medium text-[#1E293B] hover:border-[#0F766E]"
                           >
-                            {tok.trim() === '' ? tok : tok.trim()}
+                            {tok.trim()}
                           </button>
                         )
                       )}
@@ -827,7 +910,7 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                             key={sig}
                             type="button"
                             onClick={() => insertIntoFreeText(sig)}
-                            className="rounded border border-[#CBD5E1] bg-white px-1.5 py-1 font-mono text-[11px] font-semibold text-[#0F766E] hover:bg-[#F0FDFA]"
+                            className="rounded border border-[#CBD5E1] bg-white px-1.5 py-1 font-mono text-[10.5px] font-semibold text-[#0F766E]"
                           >
                             {sig}
                           </button>
@@ -836,7 +919,7 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
 
                     <textarea
                       ref={textareaRef}
-                      rows={Math.max(6, problem.steps.length + 2)}
+                      rows={Math.max(5, problem.steps.length + 1)}
                       value={freeText}
                       onChange={(e) => handleFreeTextChange(e.target.value)}
                       spellCheck={false}
@@ -845,23 +928,17 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                           ? 't1: MAR ← [PC] | C4, C5\nt2: MBR ← Mem, Z ← [PC] + 1 | CR, C4, Cadd, C11'
                           : 't1: MAR ← [PC], Z ← [PC] + 1\nt2: MBR ← Memory, PC ← [Z]\nt3: IR ← [MBR]'
                       }
-                      className="w-full rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] p-3 font-mono text-xs leading-relaxed text-[#1E293B] focus:border-[#0F766E] focus:bg-white focus:outline-none sm:text-sm"
+                      className="w-full rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] p-2.5 font-mono text-xs leading-relaxed text-[#1E293B] focus:border-[#0F766E] focus:bg-white focus:outline-none sm:text-sm"
                     />
-                    <p className="text-[11px] text-[#64748B]">
-                      One time slot per line. Separate parallel ops with commas.{' '}
-                      {problem.requiresSignals
-                        ? 'Add active signals after "|" (e.g., t1: MAR ← [PC] | C4, C5).'
-                        : 'Both ← and <- arrows are accepted.'}
-                    </p>
                   </div>
                 )}
 
-                {/* Action buttons */}
-                <div className="flex flex-wrap items-center gap-2 pt-1">
+                {/* Action buttons — crisp 2x2 grid on mobile, inline row on sm+ */}
+                <div className="grid grid-cols-2 gap-1.5 pt-0.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
                   <button
                     type="button"
                     onClick={handleCheckAnswer}
-                    className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#0F766E] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#115E59] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]"
+                    className="col-span-2 inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg bg-[#0F766E] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#115E59] sm:text-sm"
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     <span>Check Answer</span>
@@ -870,9 +947,9 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                   <button
                     type="button"
                     onClick={() => setShowHint((v) => !v)}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E6E2D8] bg-white px-3 py-2 text-xs font-semibold text-[#475569] transition-colors hover:border-[#0F766E] hover:text-[#0F766E] sm:text-sm"
+                    className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg border border-[#E6E2D8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#475569] hover:border-[#0F766E] hover:text-[#0F766E]"
                   >
-                    <Lightbulb className="h-4 w-4" />
+                    <Lightbulb className="h-3.5 w-3.5" />
                     <span>{showHint ? 'Hide Hint' : 'Hint'}</span>
                   </button>
 
@@ -882,20 +959,20 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                       setShowModel((v) => !v);
                       setHighlightedModelStep(null);
                     }}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E6E2D8] bg-white px-3 py-2 text-xs font-semibold text-[#475569] transition-colors hover:border-[#0F766E] hover:text-[#0F766E] sm:text-sm"
+                    className="inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg border border-[#E6E2D8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#475569] hover:border-[#0F766E] hover:text-[#0F766E]"
                   >
                     {showModel ? (
-                      <EyeOff className="h-4 w-4" />
+                      <EyeOff className="h-3.5 w-3.5" />
                     ) : (
-                      <Eye className="h-4 w-4" />
+                      <Eye className="h-3.5 w-3.5" />
                     )}
-                    <span>{showModel ? 'Hide Solution' : 'Model Answer'}</span>
+                    <span>{showModel ? 'Hide Solution' : 'Solution'}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-[#E6E2D8] bg-white px-3 py-2 text-xs font-semibold text-[#475569] transition-colors hover:border-[#E11D48] hover:text-[#E11D48] sm:text-sm"
+                    className="col-span-2 inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg border border-[#E6E2D8] bg-white px-2.5 py-1 text-xs font-semibold text-[#475569] hover:border-[#E11D48] hover:text-[#E11D48] sm:col-span-1 sm:min-h-[36px]"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     <span>Reset</span>
@@ -904,7 +981,7 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
 
                 {/* Hint box */}
                 {showHint && (
-                  <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2.5 text-xs leading-relaxed text-[#78350F]">
+                  <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-xs leading-relaxed text-[#78350F]">
                     <span className="font-bold">Hint: </span>
                     {problem.hint}
                   </div>
@@ -925,39 +1002,31 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
           {gradingResult && (
             <div
               ref={resultRef}
-              className="rounded-xl border border-[#E6E2D8] bg-white p-4 sm:p-5 space-y-4"
+              className="rounded-xl border border-[#E6E2D8] bg-white p-3 sm:p-4 space-y-3"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1EDE4] pb-3">
-                <div>
-                  <h3 className="text-sm font-bold text-[#1E293B] sm:text-base">
+              <div className="flex items-center justify-between gap-2 border-b border-[#F1EDE4] pb-2.5">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-[#1E293B]">
                     Grading Breakdown
                   </h3>
-                  <p className="mt-0.5 text-xs text-[#475569]">
+                  <p className="mt-0.5 text-[11.5px] text-[#475569]">
                     {gradingResult.summaryNote}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
-                  <div className="hidden sm:flex items-center gap-2 text-xs font-semibold">
-                    <span className="text-[#059669]">✓ {gradingResult.correctSteps}</span>
-                    <span className="text-[#B45309]">~ {gradingResult.partialSteps}</span>
-                    <span className="text-[#E11D48]">✗ {gradingResult.wrongSteps}</span>
-                  </div>
-                  <div
-                    className={`rounded-lg px-3 py-1.5 font-mono text-base font-bold tabular-nums ${
-                      gradingResult.isPerfect
-                        ? 'bg-[#ECFDF5] text-[#059669]'
-                        : gradingResult.scorePercent >= 50
-                        ? 'bg-[#FFFBEB] text-[#B45309]'
-                        : 'bg-[#FFF1F2] text-[#E11D48]'
-                    }`}
-                  >
-                    {gradingResult.scorePercent}%
-                  </div>
+                <div
+                  className={`shrink-0 rounded-lg px-2.5 py-1 font-mono text-sm font-bold tabular-nums ${
+                    gradingResult.isPerfect
+                      ? 'bg-[#ECFDF5] text-[#059669]'
+                      : gradingResult.scorePercent >= 50
+                      ? 'bg-[#FFFBEB] text-[#B45309]'
+                      : 'bg-[#FFF1F2] text-[#E11D48]'
+                  }`}
+                >
+                  {gradingResult.scorePercent}%
                 </div>
               </div>
 
-              {/* Per-step feedback cards */}
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {gradingResult.stepResults.map((res) => {
                   const isOk = res.status === 'correct';
                   const isPartial = res.status === 'partial';
@@ -975,9 +1044,9 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                   return (
                     <div
                       key={`${res.label}-${res.stepIndex}`}
-                      className={`rounded-lg border p-3 ${borderBg}`}
+                      className={`rounded-lg border p-2.5 ${borderBg}`}
                     >
-                      <div className="flex items-start gap-2.5">
+                      <div className="flex items-start gap-2">
                         {isOk ? (
                           <CheckCircle2 className={`mt-0.5 h-4 w-4 shrink-0 ${iconColor}`} />
                         ) : isPartial ? (
@@ -986,8 +1055,8 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                           <XCircle className={`mt-0.5 h-4 w-4 shrink-0 ${iconColor}`} />
                         )}
 
-                        <div className="min-w-0 flex-1 space-y-1.5">
-                          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                             <span className={`font-mono text-xs font-bold ${iconColor}`}>
                               {res.label}:
                             </span>
@@ -1001,17 +1070,16 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                             )}
                           </div>
 
-                          <p className="text-xs text-[#334155] leading-snug">
+                          <p className="text-[11.5px] text-[#334155] leading-snug">
                             {res.message}
                           </p>
 
-                          {/* Rule violations */}
                           {res.ruleViolations.length > 0 && (
                             <div className="space-y-1 pt-0.5">
                               {res.ruleViolations.map((v, vIdx) => (
                                 <div
                                   key={`${v.code}-${vIdx}`}
-                                  className="rounded border border-[#FECDD3] bg-white/80 px-2.5 py-1.5 text-[11.5px] text-[#881337]"
+                                  className="rounded border border-[#FECDD3] bg-white/85 px-2 py-1.5 text-[11px] text-[#881337]"
                                 >
                                   <span className="font-bold">{v.title}: </span>
                                   <span>{v.detail}</span>
@@ -1023,41 +1091,44 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                             </div>
                           )}
 
-                          {/* Missing / extra diff */}
-                          {!isOk && (res.expectedOps.length > 0 || res.missingSignals.length > 0 || res.extraSignals.length > 0) && (
-                            <div className="flex flex-col gap-0.5 text-[11.5px] text-[#334155]">
-                              {res.expectedOps.length > 0 && (
-                                <p>
-                                  <span className="font-semibold">Expected: </span>
-                                  <span className="font-mono font-semibold text-[#0F766E]">
-                                    {res.expectedOps.join(', ')}
-                                  </span>
-                                  {problem.requiresSignals && res.expectedSignals.length > 0 && (
-                                    <span className="font-mono text-[#475569]">
-                                      {' '}
-                                      | {res.expectedSignals.join(', ')}
+                          {!isOk &&
+                            (res.expectedOps.length > 0 ||
+                              res.missingSignals.length > 0 ||
+                              res.extraSignals.length > 0) && (
+                              <div className="space-y-0.5 text-[11px] text-[#334155]">
+                                {res.expectedOps.length > 0 && (
+                                  <p>
+                                    <span className="font-semibold">Expected: </span>
+                                    <span className="font-mono font-semibold text-[#0F766E]">
+                                      {res.expectedOps.join(', ')}
                                     </span>
-                                  )}
-                                </p>
-                              )}
-                              {res.missingSignals.length > 0 && (
-                                <p className="text-[#B45309]">
-                                  Missing signals:{' '}
-                                  <span className="font-mono font-semibold">
-                                    {res.missingSignals.join(', ')}
-                                  </span>
-                                </p>
-                              )}
-                              {res.extraSignals.length > 0 && (
-                                <p className="text-[#E11D48]">
-                                  Extra signals:{' '}
-                                  <span className="font-mono font-semibold">
-                                    {res.extraSignals.join(', ')}
-                                  </span>
-                                </p>
-                              )}
-                            </div>
-                          )}
+                                    {problem.requiresSignals &&
+                                      res.expectedSignals.length > 0 && (
+                                        <span className="font-mono text-[#475569]">
+                                          {' '}
+                                          | {res.expectedSignals.join(', ')}
+                                        </span>
+                                      )}
+                                  </p>
+                                )}
+                                {res.missingSignals.length > 0 && (
+                                  <p className="text-[#B45309]">
+                                    Missing:{' '}
+                                    <span className="font-mono font-semibold">
+                                      {res.missingSignals.join(', ')}
+                                    </span>
+                                  </p>
+                                )}
+                                {res.extraSignals.length > 0 && (
+                                  <p className="text-[#E11D48]">
+                                    Extra:{' '}
+                                    <span className="font-mono font-semibold">
+                                      {res.extraSignals.join(', ')}
+                                    </span>
+                                  </p>
+                                )}
+                              </div>
+                            )}
                         </div>
                       </div>
                     </div>
@@ -1065,15 +1136,14 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                 })}
               </div>
 
-              {/* Missing steps */}
               {gradingResult.missingSteps.length > 0 && (
-                <div className="rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] p-3">
-                  <p className="mb-1.5 text-xs font-bold text-[#1E293B]">
-                    Missing Remaining Step(s)
+                <div className="rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] p-2.5">
+                  <p className="mb-1 text-xs font-bold text-[#1E293B]">
+                    Missing Step(s)
                   </p>
-                  <div className="space-y-1">
+                  <div className="space-y-0.5">
                     {gradingResult.missingSteps.map((m) => (
-                      <p key={m.stepNumber} className="font-mono text-xs text-[#475569]">
+                      <p key={m.stepNumber} className="font-mono text-[11.5px] text-[#475569]">
                         <span className="font-bold text-[#0F766E]">
                           t{m.stepNumber}:
                         </span>{' '}
@@ -1091,14 +1161,14 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
 
           {/* Model Answer Card */}
           {showModel && (
-            <div className="rounded-xl border border-[#0F766E]/30 bg-[#F0FDFA] p-4 sm:p-5">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-[#0F766E] sm:text-base">
-                  Model Answer — {problem.title}
+            <div className="rounded-xl border border-[#0F766E]/30 bg-[#F0FDFA] p-3 sm:p-4">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#0F766E]">
+                  Model Answer
                 </h3>
                 {problem.model === 'bus-ctrl' && (
                   <span className="text-[11px] font-medium text-[#115E59]">
-                    Click any row to highlight gates on the CPU diagram
+                    Tap a row to highlight gates
                   </span>
                 )}
               </div>
@@ -1107,12 +1177,12 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-[#CCFBF1] bg-[#F0FDFA] text-[#115E59]">
                     <tr>
-                      <th className="px-3 py-2 font-semibold w-12">Step</th>
-                      <th className="px-3 py-2 font-semibold">Micro-operations</th>
+                      <th className="px-2.5 py-2 font-semibold w-10">Step</th>
+                      <th className="px-2.5 py-2 font-semibold">Micro-operations</th>
                       {problem.requiresSignals && (
-                        <th className="px-3 py-2 font-semibold">Active Signals</th>
+                        <th className="px-2.5 py-2 font-semibold">Signals</th>
                       )}
-                      <th className="px-3 py-2 font-semibold hidden sm:table-cell">Note</th>
+                      <th className="px-2.5 py-2 font-semibold hidden sm:table-cell">Note</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#F1EDE4]">
@@ -1127,21 +1197,23 @@ export function MicroOpsView({ progress, onRecordResult }: MicroOpsViewProps) {
                               : undefined
                           }
                           className={`${
-                            problem.model === 'bus-ctrl' ? 'cursor-pointer hover:bg-[#F0FDFA]' : ''
+                            problem.model === 'bus-ctrl'
+                              ? 'cursor-pointer hover:bg-[#F0FDFA]'
+                              : ''
                           } ${activeRow ? 'bg-[#CCFBF1]/60' : ''}`}
                         >
-                          <td className="px-3 py-2.5 font-mono font-bold text-[#0F766E]">
+                          <td className="px-2.5 py-2 font-mono font-bold text-[#0F766E]">
                             t{idx + 1}
                           </td>
-                          <td className="px-3 py-2.5 font-mono font-semibold text-[#1E293B]">
+                          <td className="px-2.5 py-2 font-mono font-semibold text-[#1E293B]">
                             {step.ops.join(', ')}
                           </td>
                           {problem.requiresSignals && (
-                            <td className="px-3 py-2.5 font-mono font-semibold text-[#B45309]">
+                            <td className="px-2.5 py-2 font-mono font-semibold text-[#B45309]">
                               {(step.signals ?? []).join(', ')}
                             </td>
                           )}
-                          <td className="px-3 py-2.5 text-[#475569] hidden sm:table-cell">
+                          <td className="px-2.5 py-2 text-[#475569] hidden sm:table-cell">
                             {step.note}
                           </td>
                         </tr>
