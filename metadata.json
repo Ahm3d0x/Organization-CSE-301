@@ -1,0 +1,6 @@
+{
+  "name": "CSE 301 Exam Prep",
+  "description": "Interactive Final Exam Preparation Platform for Computer Organization (CSE 301) with Practice Mode, Exam Simulator, and searchable Cheat-Sheet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
