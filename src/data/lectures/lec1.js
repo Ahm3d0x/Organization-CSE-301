@@ -1,7 +1,7 @@
 /**
  * Lecture 1: Ch. 1 Basic Concepts & Ch. 2 Performance Issues
  * Strictly grounded in Lecture1.pdf (CSE 301).
- * Distribution (order: T/F -> Matching -> Fill -> MCQ): 46 questions = 24 T/F (16 FALSE = 66.7%, 8 TRUE = 33.3%) + 6 Matching + 8 Fill + 8 MCQ
+ * Distribution (order: T/F -> Matching -> Fill -> MCQ): 48 questions = 24 T/F (16 FALSE = 66.7%, 8 TRUE = 33.3%) + 6 Matching + 8 Fill + 10 MCQ
  */
 
 const lec1 = {
@@ -838,6 +838,38 @@ const lec1 = {
       ],
       "correctIndex": 1,
       "explanation": "Speedup = 1 / ((1 − f) + f / N) = 1 / (0.10 + 0.90 / 10) = 1 / (0.10 + 0.09) = 1 / 0.19 ≈ 5.26. (As N → ∞, it approaches 10.)"
+    },
+    {
+      "id": "l1-mcq-19",
+      "lectureId": "lec1",
+      "type": "mcq",
+      "topic": "Architecture vs. Organization",
+      "slideRef": "Ch. 1 Sheet, Q1",
+      "prompt": "For any two processors to have the same architecture, they must:",
+      "options": [
+        "produce the same number of control signals",
+        "support the same set of machine instructions",
+        "have the same number of cache levels on chip",
+        "both produce the same number of control signals and support the same machine instructions"
+      ],
+      "correctIndex": 1,
+      "explanation": "Architecture covers programmer-visible attributes, primarily the set of machine instructions. Control signals and the number of cache levels are hidden organization (implementation) details."
+    },
+    {
+      "id": "l1-mcq-20",
+      "lectureId": "lec1",
+      "type": "mcq",
+      "topic": "Basic Computer Functions",
+      "slideRef": "Ch. 1 Sheet, Q2",
+      "prompt": "Which computer facility does NOT get involved when updating a variable x with the high-level language command ++x; ?",
+      "options": [
+        "Data movement",
+        "Control",
+        "Data processing",
+        "Data storage"
+      ],
+      "correctIndex": 0,
+      "explanation": "Executing ++x reads x from storage, increments it (data processing), stores it back (data storage), and is coordinated by control. No I/O transfer (data movement) is involved."
     }
   ]
 };

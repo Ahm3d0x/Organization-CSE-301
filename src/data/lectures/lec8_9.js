@@ -1,7 +1,7 @@
 /**
  * Lectures 8 & 9: Ch. 4 Cache Memory — Design, Mapping, Replacement, Policies & Multi-Level
  * Strictly grounded in Lecture8.pdf and Lec9_CSE301_Fall2026.pdf (deduplicated).
- * Distribution (order: T/F -> Matching -> Fill -> MCQ): 28 questions = 15 T/F (10 FALSE = 66.7%, 5 TRUE = 33.3%) + 5 Matching + 4 Fill + 4 MCQ
+ * Distribution (order: T/F -> Matching -> Fill -> MCQ): 33 questions = 15 T/F (10 FALSE = 66.7%, 5 TRUE = 33.3%) + 5 Matching + 4 Fill + 9 MCQ
  */
 
 const lec8_9 = {
@@ -416,6 +416,86 @@ const lec8_9 = {
       ],
       "correctIndex": 3,
       "explanation": "Write-back caches generally use Write-allocate so subsequent writes stay in cache. Write-through caches often use No-write-allocate since subsequent writes must go to MM anyway."
+    },
+    {
+      "id": "l89-mcq-5",
+      "lectureId": "lec8_9",
+      "type": "mcq",
+      "topic": "2-Way Set-Associative Format (Prob. 4.2)",
+      "slideRef": "Tutorial #4, Prob. 4.2",
+      "prompt": "A two-way set-associative cache has 16-byte lines and a total size of 8 Kbytes. The 64-Mbyte main memory is byte addressable. What is the main memory address format?",
+      "options": [
+        "Tag = 14 bits, Set = 8 bits, Word = 4 bits",
+        "Tag = 13 bits, Set = 9 bits, Word = 4 bits",
+        "Tag = 12 bits, Set = 10 bits, Word = 4 bits",
+        "Tag = 14 bits, Set = 9 bits, Word = 3 bits"
+      ],
+      "correctIndex": 0,
+      "explanation": "MM = 64 MB = 2²⁶ B → s + w = 26. Line = 16 B = 2⁴ B → w = 4, so s = 22. Cache lines m = 8 KB / 16 B = 2¹³ / 2⁴ = 2⁹ = 512 lines. With k = 2, sets v = 2⁹ / 2 = 2⁸ → d = 8. Tag = s − d = 22 − 8 = 14 bits."
+    },
+    {
+      "id": "l89-mcq-6",
+      "lectureId": "lec8_9",
+      "type": "mcq",
+      "topic": "Direct Mapping Cache Lines (Prob. 4.11a)",
+      "slideRef": "Tutorial #4, Prob. 4.11(a)",
+      "prompt": "A byte-addressable memory system uses 32-bit addresses and a 64-byte cache line size. Assuming a direct-mapped cache with a 20-bit tag field, how many lines are in the cache and what are the address field widths?",
+      "options": [
+        "128 lines (Tag = 20, Line = 7, Word = 5)",
+        "32 lines (Tag = 20, Line = 5, Word = 7)",
+        "64 lines (Tag = 20, Line = 6, Word = 6)",
+        "512K lines (Tag = 9, Line = 17, Word = 6)"
+      ],
+      "correctIndex": 2,
+      "explanation": "Address = 32 bits, line size = 64 B = 2⁶ B → w = 6, s = 26 (4G bytes, 64M MM blocks). Since Tag = s − r = 20, r = 26 − 20 = 6 bits → cache lines m = 2⁶ = 64 lines."
+    },
+    {
+      "id": "l89-mcq-7",
+      "lectureId": "lec8_9",
+      "type": "mcq",
+      "topic": "Associative Mapping Parameters (Prob. 4.11b)",
+      "slideRef": "Tutorial #4, Prob. 4.11(b)",
+      "prompt": "For the same 32-bit byte-addressable memory system with 64-byte cache lines, assuming a fully associative cache, what are the Tag width, Word width, and number of cache lines?",
+      "options": [
+        "Tag = 26 bits, Word = 6 bits, 64M lines",
+        "Tag = 26 bits, Word = 6 bits, undetermined",
+        "Tag = 20 bits, Word = 6 bits, 64 lines",
+        "Tag = 32 bits, Word = 6 bits, undetermined"
+      ],
+      "correctIndex": 1,
+      "explanation": "With w = 6 and s = 26, fully associative addresses contain only Tag (26 bits) and Word (6 bits). Without a line or set field, the number of cache lines is undetermined from the address format alone (64M is the number of MM blocks)."
+    },
+    {
+      "id": "l89-mcq-8",
+      "lectureId": "lec8_9",
+      "type": "mcq",
+      "topic": "4-Way Set-Associative Cache (Prob. 4.11c)",
+      "slideRef": "Tutorial #4, Prob. 4.11(c)",
+      "prompt": "For the same 32-bit byte-addressable memory system with 64-byte cache lines, assuming a 4-way set-associative cache with a 9-bit tag field, how many sets and total cache lines exist?",
+      "options": [
+        "128K sets and 128K total lines",
+        "64K sets and 256K total lines",
+        "256K sets and 1M total lines",
+        "128K sets and 512K total lines"
+      ],
+      "correctIndex": 3,
+      "explanation": "With s = 26 and Tag = s − d = 9 bits, set bits d = 26 − 9 = 17 → sets v = 2¹⁷ = 128K sets. With k = 4 lines per set, total cache lines m = 4 × 128K = 2² × 2¹⁷ = 2¹⁹ = 512K lines."
+    },
+    {
+      "id": "l89-mcq-9",
+      "lectureId": "lec8_9",
+      "type": "mcq",
+      "topic": "Mapping Formula Summary Table",
+      "slideRef": "Tutorial #4, pp. 1–2",
+      "prompt": "Given (s + w) address bits, line size 2ʷ, direct line bits r, and k-way set-associative set bits d, which option correctly summarizes cache size and tag width across all three mapping schemes?",
+      "options": [
+        "Direct: size = 2^(r+w), tag = s − r  |  Associative: # lines undetermined, tag = s  |  Set-Assoc: size = 2^(w+d) × k, tag = s − d",
+        "Direct: size = 2^(s−r), tag = r  |  Associative: # lines = 2^s, tag = s  |  Set-Assoc: size = 2^(s+d) × k, tag = s − d",
+        "Direct: size = 2^(r+w), tag = s − r  |  Associative: # lines = 2^w, tag = s − w  |  Set-Assoc: size = 2^(w+d) / k, tag = s − d",
+        "Direct: size = 2^(r+w), tag = s  |  Associative: # lines undetermined, tag = s − w  |  Set-Assoc: size = 2^(w+d) × k, tag = d"
+      ],
+      "correctIndex": 0,
+      "explanation": "From the Tutorial #4 summary table: Direct cache size = 2ʳ × 2ʷ = 2^(r+w) with tag = s − r; Associative has undetermined # lines and cache size with tag = s; k-way Set-Associative has m = 2ᵈ × k lines, cache size = 2^(w+d) × k, and tag = s − d."
     }
   ]
 };

@@ -1,7 +1,7 @@
 /**
  * Lecture 2: Ch. 3 A Top-Level View of Computer Function and Interconnection
  * Strictly grounded in Lecture2.pdf (CSE 301).
- * Distribution (order: T/F -> Matching -> Fill -> MCQ): 44 questions = 22 T/F (15 FALSE = 68.2%, 7 TRUE = 31.8%) + 6 Matching + 8 Fill + 8 MCQ
+ * Distribution (order: T/F -> Matching -> Fill -> MCQ): 47 questions = 22 T/F (15 FALSE = 68.2%, 7 TRUE = 31.8%) + 6 Matching + 8 Fill + 11 MCQ
  */
 
 const lec2 = {
@@ -833,6 +833,57 @@ const lec2 = {
       ],
       "correctIndex": 2,
       "explanation": "Only when interrupts are enabled does the CPU enter the Interrupt Cycle; when disabled, it loops straight back to Fetch Next Instruction."
+    },
+    {
+      "id": "l2-mcq-19",
+      "lectureId": "lec2",
+      "type": "mcq",
+      "topic": "Effective CPI Calculation (Prob. 2.10)",
+      "slideRef": "Ch. 2 Sheet, Prob. 2.10",
+      "codeBlock": "f = 40 MHz  |  I_c = 100,000 instructions\nInteger arithmetic: 45,000 (CPI = 1)  |  Data transfer: 32,000 (CPI = 2)\nFloating point:     15,000 (CPI = 2)  |  Control transfer: 8,000 (CPI = 2)",
+      "prompt": "A benchmark program runs on a 40-MHz processor with the instruction mix above. What is the effective CPI for this program?",
+      "options": [
+        "1.55",
+        "1.45",
+        "1.75",
+        "2.00"
+      ],
+      "correctIndex": 0,
+      "explanation": "CPI_eff = (45,000×1 + 32,000×2 + 15,000×2 + 8,000×2) / 100,000 = (45,000 + 64,000 + 30,000 + 16,000) / 100,000 = 155,000 / 100,000 = 1.55."
+    },
+    {
+      "id": "l2-mcq-20",
+      "lectureId": "lec2",
+      "type": "mcq",
+      "topic": "MIPS Rate Calculation (Prob. 2.10)",
+      "slideRef": "Ch. 2 Sheet, Prob. 2.10",
+      "codeBlock": "f = 40 MHz  |  I_c = 100,000 instructions\nInteger arithmetic: 45,000 (CPI = 1)  |  Data transfer: 32,000 (CPI = 2)\nFloating point:     15,000 (CPI = 2)  |  Control transfer: 8,000 (CPI = 2)",
+      "prompt": "For the 40-MHz processor benchmark above (CPI_eff = 1.55), what is the MIPS rate?",
+      "options": [
+        "15.5 MIPS",
+        "40.0 MIPS",
+        "62.0 MIPS",
+        "25.8 MIPS"
+      ],
+      "correctIndex": 3,
+      "explanation": "MIPS = f / (CPI_eff × 10⁶) = (40 × 10⁶) / (1.55 × 10⁶) = 40 / 1.55 ≈ 25.8 MIPS."
+    },
+    {
+      "id": "l2-mcq-21",
+      "lectureId": "lec2",
+      "type": "mcq",
+      "topic": "Execution Time Calculation (Prob. 2.10)",
+      "slideRef": "Ch. 2 Sheet, Prob. 2.10",
+      "codeBlock": "f = 40 MHz  |  I_c = 100,000 instructions\nInteger arithmetic: 45,000 (CPI = 1)  |  Data transfer: 32,000 (CPI = 2)\nFloating point:     15,000 (CPI = 2)  |  Control transfer: 8,000 (CPI = 2)",
+      "prompt": "For the 40-MHz processor benchmark above (100,000 instructions, CPI_eff = 1.55), what is the total execution time Tₚ?",
+      "options": [
+        "3.875 s",
+        "3.875 ms",
+        "0.3875 ms",
+        "38.75 ms"
+      ],
+      "correctIndex": 1,
+      "explanation": "Tₚ = (I_c × CPI_eff) / f = (100,000 × 1.55) / (40 × 10⁶) = 155,000 / 40,000,000 = 0.003875 s = 3.875 ms. (Be careful with units: 0.003875 s converts to 3.875 ms, not 3.875 s.)"
     }
   ]
 };

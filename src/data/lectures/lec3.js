@@ -1,7 +1,7 @@
 /**
  * Lecture 3: Ch. 3 Part 2 (Multiple Interrupts & Buses) & Ch. 12 (Instruction Sets)
  * Strictly grounded in Lecture3.pdf (CSE 301).
- * Distribution (order: T/F -> Matching -> Fill -> MCQ): 46 questions = 24 T/F (16 FALSE = 66.7%, 8 TRUE = 33.3%) + 6 Matching + 8 Fill + 8 MCQ
+ * Distribution (order: T/F -> Matching -> Fill -> MCQ): 50 questions = 24 T/F (16 FALSE = 66.7%, 8 TRUE = 33.3%) + 6 Matching + 8 Fill + 12 MCQ
  */
 
 const lec3 = {
@@ -847,6 +847,74 @@ const lec3 = {
       ],
       "correctIndex": 3,
       "explanation": "Encoding movement details inside the opcode (IBM EAS/390) creates many instructions (hard to program). Encoding them in the operand (VAX/x86) uses 1 instruction per size, making instructions less compact."
+    },
+    {
+      "id": "l3-mcq-19",
+      "lectureId": "lec3",
+      "type": "mcq",
+      "topic": "Sequential Interrupt Handling",
+      "slideRef": "Ch. 3 Sheet, Q1",
+      "codeBlock": "8 lines (0–7), lower # = higher priority  |  Handler = 10 time units\nArrivals: INT 2 @ t=3 | INT 5 @ t=7 | INT 1 @ t=11 | INT 4 @ t=13 | INT 0 @ t=25",
+      "prompt": "In Case #1 (interrupts are disabled during handler execution, and the highest-priority pending interrupt is picked next), in which order does the processor finish executing the handlers?",
+      "options": [
+        "None of the above (actual order: 2, 1, 4, 0, 5)",
+        "0, 1, 2, 4, 5",
+        "2, 5, 1, 4, 0",
+        "5, 4, 2, 1, 0"
+      ],
+      "correctIndex": 0,
+      "explanation": "INT 2 runs [3, 13] while 5, 1, and 4 arrive. At t=13, pending = {1, 4, 5} → INT 1 runs [13, 23]. At t=23, pending = {4, 5} → INT 4 runs [23, 33] while 0 arrives at t=25. At t=33, pending = {0, 5} → INT 0 runs [33, 43], then INT 5 runs [43, 53]. Finish order: 2, 1, 4, 0, 5."
+    },
+    {
+      "id": "l3-mcq-20",
+      "lectureId": "lec3",
+      "type": "mcq",
+      "topic": "Nested Interrupt Finish Order",
+      "slideRef": "Ch. 3 Sheet, Q2",
+      "codeBlock": "8 lines (0–7), lower # = higher priority  |  Handler = 10 time units\nArrivals: INT 2 @ t=3 | INT 5 @ t=7 | INT 1 @ t=11 | INT 4 @ t=13 | INT 0 @ t=25",
+      "prompt": "In Case #2 (interrupts stay enabled during handler execution — nested/preemptive), in which order does the processor finish executing the handlers?",
+      "options": [
+        "0, 1, 2, 4, 5",
+        "5, 4, 2, 1, 0",
+        "1, 2, 0, 4, 5",
+        "2, 1, 4, 0, 5"
+      ],
+      "correctIndex": 2,
+      "explanation": "INT 2 starts t=3 (8 done by t=11, 2 left); INT 1 preempts [11, 21] (1st); INT 2 resumes [21, 23] (2nd); INT 4 starts t=23 (2 done by t=25, 8 left); INT 0 preempts [25, 35] (3rd); INT 4 resumes [35, 43] (4th); INT 5 runs [43, 53] (5th). Finish order: 1, 2, 0, 4, 5."
+    },
+    {
+      "id": "l3-mcq-21",
+      "lectureId": "lec3",
+      "type": "mcq",
+      "topic": "Nested Interrupt Timing",
+      "slideRef": "Ch. 3 Sheet, Q3",
+      "codeBlock": "8 lines (0–7), lower # = higher priority  |  Handler = 10 time units\nArrivals: INT 2 @ t=3 | INT 5 @ t=7 | INT 1 @ t=11 | INT 4 @ t=13 | INT 0 @ t=25",
+      "prompt": "In Case #2 (interrupts stay enabled during handler execution), which points in time mark the start and end of handling Interrupt 2?",
+      "options": [
+        "3 and 13",
+        "3 and 23",
+        "3 and 53",
+        "3 and 21"
+      ],
+      "correctIndex": 1,
+      "explanation": "INT 2 starts at t=3, runs 8 units until INT 1 preempts it at t=11, waits while INT 1 executes [11, 21], then resumes for its remaining 2 units from t=21 to t=23."
+    },
+    {
+      "id": "l3-mcq-22",
+      "lectureId": "lec3",
+      "type": "mcq",
+      "topic": "Nested Interrupt Depth",
+      "slideRef": "Ch. 3 Sheet, Q4",
+      "codeBlock": "8 lines (0–7), lower # = higher priority  |  Handler = 10 time units\nArrivals: INT 2 @ t=3 | INT 5 @ t=7 | INT 1 @ t=11 | INT 4 @ t=13 | INT 0 @ t=25",
+      "prompt": "In Case #2 (interrupts stay enabled during handler execution), what is the maximum number of nested interrupts active at any point in the timeline?",
+      "options": [
+        "1",
+        "3",
+        "4",
+        "2"
+      ],
+      "correctIndex": 3,
+      "explanation": "The nesting depth reaches 2 twice: during [11, 21] when INT 1 nests inside suspended INT 2, and during [25, 35] when INT 0 nests inside suspended INT 4."
     }
   ]
 };

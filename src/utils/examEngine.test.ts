@@ -23,15 +23,15 @@ test('lecture data loads L1 through L10 (8 modules) with expected question count
     typedLectures.map((l) => l.id),
     ['lec1', 'lec2', 'lec3', 'lec4_5', 'lec6', 'lec7', 'lec8_9', 'lec10']
   );
-  assert.equal(typedLectures[0].questions.length, 46);
-  assert.equal(typedLectures[1].questions.length, 44);
-  assert.equal(typedLectures[2].questions.length, 46);
+  assert.equal(typedLectures[0].questions.length, 48);
+  assert.equal(typedLectures[1].questions.length, 47);
+  assert.equal(typedLectures[2].questions.length, 50);
   assert.equal(typedLectures[3].questions.length, 38);
   assert.equal(typedLectures[4].questions.length, 44);
   assert.equal(typedLectures[5].questions.length, 42);
-  assert.equal(typedLectures[6].questions.length, 28);
+  assert.equal(typedLectures[6].questions.length, 33);
   assert.equal(typedLectures[7].questions.length, 26);
-  assert.equal(ALL_QUESTIONS.length, 314);
+  assert.equal(ALL_QUESTIONS.length, 328);
 
   const ids = new Set<string>();
   const pairIds = new Set<string>();
