@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
@@ -7,7 +8,7 @@ import {
   Shuffle,
   SlidersHorizontal,
   Trash2,
-  X,
+  XCircle,
 } from 'lucide-react';
 import type {
   AnswerRecord,
@@ -23,6 +24,7 @@ import {
   isRecordAnswered,
   shuffleArray,
 } from '../utils/examEngine';
+import { BottomSheet } from './BottomSheet';
 import { ConfirmModal } from './Modal';
 import { QuestionCard } from './QuestionCard';
 import { QuestionMapModal } from './QuestionMapModal';
@@ -329,25 +331,37 @@ export function PracticeView({
 
   const renderFiltersPanel = (inDrawer: boolean) => (
     <div className="space-y-5">
-      {/* Compact Scope Progress */}
+      {/* Compact Scope Progress & Score */}
       <div className="rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] p-3">
         <div className="flex items-baseline justify-between gap-2 text-xs">
           <span className="font-semibold text-[#1E293B]">{scopeLabel}</span>
-          <span className="font-mono font-medium text-[#475569] tabular-nums">
+          <span className="font-mono font-semibold text-[#1E293B] tabular-nums">
             {scopeStats.answered}/{scopeStats.total}
           </span>
         </div>
-        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E6E2D8]">
-          <div
-            className="h-full bg-[#0F766E] transition-transform duration-200 origin-left"
-            style={{
-              transform: `scaleX(${scopeStats.total ? scopeStats.answered / scopeStats.total : 0})`,
-            }}
-          />
+        <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-[#E6E2D8]">
+          {scopeStats.total > 0 && scopeStats.correct > 0 && (
+            <div
+              className="h-full bg-[#059669] transition-all duration-200"
+              style={{ width: `${(scopeStats.correct / scopeStats.total) * 100}%` }}
+            />
+          )}
+          {scopeStats.total > 0 && scopeStats.wrong > 0 && (
+            <div
+              className="h-full bg-[#E11D48] transition-all duration-200"
+              style={{ width: `${(scopeStats.wrong / scopeStats.total) * 100}%` }}
+            />
+          )}
         </div>
-        <div className="mt-2 flex items-center gap-3 text-[11px] font-medium tabular-nums">
-          <span className="text-[#059669]">Correct: {scopeStats.correct}</span>
-          <span className="text-[#E11D48]">Wrong: {scopeStats.wrong}</span>
+        <div className="mt-2 flex items-center justify-between gap-2 text-[11px] font-medium tabular-nums">
+          <span className="inline-flex items-center gap-1 text-[#059669]">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+            <span>Correct: {scopeStats.correct}</span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-[#E11D48]">
+            <XCircle className="h-3.5 w-3.5 shrink-0" />
+            <span>Wrong: {scopeStats.wrong}</span>
+          </span>
         </div>
       </div>
 
@@ -557,6 +571,45 @@ export function PracticeView({
           </div>
         </div>
 
+        {/* Compact Score Bar (mobile & tablet; desktop shows full score card in sidebar) */}
+        <div
+          data-testid="practice-score-bar"
+          className="mb-3 rounded-lg border border-[#E6E2D8] bg-white px-3 py-2 lg:hidden"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+            <span className="font-medium text-[#475569] whitespace-nowrap">
+              <strong className="font-mono font-semibold text-[#1E293B]">
+                {scopeStats.answered}/{scopeStats.total}
+              </strong>{' '}
+              answered
+            </span>
+            <div className="flex items-center gap-2.5 font-semibold whitespace-nowrap">
+              <span className="inline-flex items-center gap-1 text-[#059669]">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span>{scopeStats.correct} right</span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[#E11D48]">
+                <XCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{scopeStats.wrong} wrong</span>
+              </span>
+            </div>
+          </div>
+          <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-[#E6E2D8]">
+            {scopeStats.total > 0 && scopeStats.correct > 0 && (
+              <div
+                className="h-full bg-[#059669] transition-all duration-200"
+                style={{ width: `${(scopeStats.correct / scopeStats.total) * 100}%` }}
+              />
+            )}
+            {scopeStats.total > 0 && scopeStats.wrong > 0 && (
+              <div
+                className="h-full bg-[#E11D48] transition-all duration-200"
+                style={{ width: `${(scopeStats.wrong / scopeStats.total) * 100}%` }}
+              />
+            )}
+          </div>
+        </div>
+
         {/* Post-Reset Wrong Subset Banner */}
         {retrySubsetIds && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#0F766E]/30 bg-[#F0FDFA] px-3.5 py-2.5 text-xs text-[#115E59]">
@@ -704,34 +757,16 @@ export function PracticeView({
         )}
       </div>
 
-      {/* Mobile Filter Drawer */}
-      {drawerOpen && (
-        <div
-          className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 lg:hidden"
-          onClick={() => setDrawerOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Filter questions"
-        >
-          <div
-            className="flex h-full w-full max-w-xs flex-col overflow-y-auto bg-white p-4 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[#1E293B]">Filters & Controls</h2>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Close filters"
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-[#475569] hover:bg-[#FAF8F5]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            {renderFiltersPanel(true)}
-          </div>
-        </div>
-      )}
+      {/* Mobile Bottom-Sheet Filter Drawer (slide up & drag down to close) */}
+      <BottomSheet
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        title="Filters & Controls"
+        ariaLabel="Filter questions"
+        className="lg:hidden"
+      >
+        {renderFiltersPanel(true)}
+      </BottomSheet>
 
       {/* Question Map Modal */}
       <QuestionMapModal
