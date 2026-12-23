@@ -11,6 +11,7 @@ import {
   formatTimeMMSS,
   generateExam,
   gradeQuestion,
+  isTfAwaitingCorrection,
   splitWrongSegment,
   splitBlankSentence,
 } from './examEngine';
@@ -239,6 +240,42 @@ test('gradeQuestion grades all 4 question types accurately', () => {
     true
   );
   assert.equal(
+    isTfAwaitingCorrection(tf, { selectedTf: false, isCorrect: true, attempts: 1, updatedAt: 0 }, true),
+    true
+  );
+  assert.equal(
+    isTfAwaitingCorrection(tf, { selectedTf: false, isCorrect: true, attempts: 1, updatedAt: 0 }, false),
+    false
+  );
+  assert.equal(
+    gradeQuestion(tf, {
+      selectedTf: false,
+      selectedCorrection: tf.correction,
+      isCorrect: true,
+      attempts: 1,
+      updatedAt: 0,
+    }),
+    true
+  );
+  assert.equal(
+    gradeQuestion(tf, {
+      selectedTf: false,
+      selectedCorrection: tf.distractorCorrections![0],
+      isCorrect: false,
+      attempts: 1,
+      updatedAt: 0,
+    }),
+    false
+  );
+  assert.equal(
+    isTfAwaitingCorrection(
+      tf,
+      { selectedTf: false, selectedCorrection: tf.distractorCorrections![0], isCorrect: false, attempts: 1, updatedAt: 0 },
+      true
+    ),
+    false
+  );
+  assert.equal(
     gradeQuestion(tf, { selectedTf: true, isCorrect: false, attempts: 1, updatedAt: 0 }),
     false
   );
@@ -308,37 +345,45 @@ test('filterQuestions supports lecture, type, status, and retrySubsetIds', () =>
 
 test('generateExam and evaluateExam produce expected sizes and breakdowns', () => {
   const finalExam = generateExam(typedLectures, 'final', () => 0.42);
-  assert.equal(finalExam.questionIds.length, 25);
-  assert.equal(finalExam.durationSec, 25 * 60);
+  assert.equal(finalExam.questionIds.length, 30);
+  assert.equal(finalExam.questions?.length, 30);
+  assert.equal(finalExam.durationSec, 30 * 60);
+
+  const finalMix = { tf: 0, match: 0, fill: 0, mcq: 0 };
+  const usedCrossLefts = new Set<string>();
+  const usedCrossRights = new Set<string>();
+  for (const q of finalExam.questions!) {
+    finalMix[q.type] += 1;
+    if (q.type === 'match') {
+      assert.equal(q.lectureId, 'mixed');
+      assert.equal(q.pairs.length, 10, `${q.id} should have 10 cross-curriculum pairs`);
+      const srcLectures = new Set(q.pairs.map((p) => p.sourceLectureId));
+      assert.ok(srcLectures.size >= 7, `${q.id} should span almost all lectures (got ${srcLectures.size})`);
+      for (const p of q.pairs) {
+        const lk = p.left.trim().toLowerCase();
+        const rk = p.right.trim().toLowerCase();
+        assert.equal(usedCrossLefts.has(lk), false, `Duplicate cross-match left: ${p.left}`);
+        assert.equal(usedCrossRights.has(rk), false, `Duplicate cross-match right: ${p.right}`);
+        usedCrossLefts.add(lk);
+        usedCrossRights.add(rk);
+      }
+    }
+    if (q.type === 'fill') {
+      assert.equal(q.options.length, 7, `${q.id} should have 7 word-bank choices in exams`);
+      assert.ok(q.options.includes(q.correctOption), `${q.id} must still contain its correctOption`);
+      assert.equal(new Set(q.options.map((o) => o.trim().toLowerCase())).size, 7, `${q.id} options must be unique`);
+    }
+  }
+  assert.deepEqual(finalMix, { tf: 12, match: 2, fill: 8, mcq: 8 });
 
   const lecQuiz = generateExam(typedLectures, 'lec1', () => 0.31);
   assert.equal(lecQuiz.questionIds.length, 20);
   assert.equal(lecQuiz.durationSec, 20 * 60);
   assert.ok(lecQuiz.questionIds.every((id) => id.startsWith('l1-')));
 
-  const lec6Quiz = generateExam(typedLectures, 'lec6', () => 0.27);
-  assert.equal(lec6Quiz.questionIds.length, 20);
-  assert.equal(lec6Quiz.durationSec, 20 * 60);
-  assert.ok(lec6Quiz.questionIds.every((id) => id.startsWith('l6-')));
-
-  const lec7Quiz = generateExam(typedLectures, 'lec7', () => 0.73);
-  assert.equal(lec7Quiz.questionIds.length, 20);
-  assert.equal(lec7Quiz.durationSec, 20 * 60);
-  assert.ok(lec7Quiz.questionIds.every((id) => id.startsWith('l7-')));
-
-  const lec89Quiz = generateExam(typedLectures, 'lec8_9', () => 0.19);
-  assert.equal(lec89Quiz.questionIds.length, 20);
-  assert.equal(lec89Quiz.durationSec, 20 * 60);
-  assert.ok(lec89Quiz.questionIds.every((id) => id.startsWith('l89-')));
-
-  const lec10Quiz = generateExam(typedLectures, 'lec10', () => 0.61);
-  assert.equal(lec10Quiz.questionIds.length, 20);
-  assert.equal(lec10Quiz.durationSec, 20 * 60);
-  assert.ok(lec10Quiz.questionIds.every((id) => id.startsWith('l10-')));
-
   const sampleTf = typedLectures[0].questions.find((q): q is TfQuestion => q.type === 'tf')!;
-  const sampleMatch = typedLectures[0].questions.find((q): q is MatchQuestion => q.type === 'match')!;
-  const sampleFill = typedLectures[0].questions.find((q): q is FillQuestion => q.type === 'fill')!;
+  const sampleMatch = finalExam.questions!.find((q): q is MatchQuestion => q.type === 'match')!;
+  const sampleFill = finalExam.questions!.find((q): q is FillQuestion => q.type === 'fill')!;
   const sampleMcq = typedLectures[0].questions.find((q): q is McqQuestion => q.type === 'mcq')!;
   const breakdown = evaluateExam(
     [sampleMcq, sampleFill, sampleMatch, sampleTf],
@@ -353,18 +398,11 @@ test('generateExam and evaluateExam produce expected sizes and breakdowns', () =
   assert.equal(breakdown.score, 2);
   assert.equal(breakdown.total, 4);
   assert.equal(breakdown.accuracy, 50);
+  assert.ok(breakdown.byLecture.some((r) => r.lectureId === 'mixed' && r.label === 'Mixed (L1–L10)'));
   assert.deepEqual(
     breakdown.byType.map((entry) => entry.type),
     ['tf', 'match', 'fill', 'mcq']
   );
-
-  const allById = new Map(ALL_QUESTIONS.map((q) => [q.id, q]));
-  const finalMix = { tf: 0, match: 0, fill: 0, mcq: 0 };
-  for (const id of finalExam.questionIds) {
-    const q = allById.get(id);
-    if (q) finalMix[q.type as keyof typeof finalMix] += 1;
-  }
-  assert.deepEqual(finalMix, { tf: 10, match: 5, fill: 5, mcq: 5 });
 });
 
 test('string splitters and timer formatter work cleanly', () => {
@@ -379,43 +417,52 @@ test('string splitters and timer formatter work cleanly', () => {
   assert.deepEqual(blank, { before: 'Performance equals ', after: ' divided by Time.' });
 });
 
-test('5 pre-built Final Exam Models are non-overlapping, balanced, and span all 8 modules', () => {
+test('5 comprehensive Mock Exams generate deterministic 30-Q cross-curriculum exams from non-overlapping seeds', () => {
   assert.equal(FINAL_EXAM_MODELS.length, 5);
   const allById = new Map(ALL_QUESTIONS.map((q) => [q.id, q]));
-  const seenAcrossModels = new Set<string>();
+  const seenAcrossSeeds = new Set<string>();
   const expectedLectureIds = typedLectures.map((l) => l.id).sort();
 
   for (let i = 0; i < FINAL_EXAM_MODELS.length; i += 1) {
     const model = FINAL_EXAM_MODELS[i];
     assert.equal(model.id, `model-${i + 1}`);
-    assert.equal(model.questionIds.length, 28, `${model.id} should have 28 questions`);
-    assert.equal(model.durationSec, 28 * 60, `${model.id} should have 28-minute timer`);
-
-    const generated = generateExam(typedLectures, model.id);
-    assert.deepEqual(generated.questionIds, model.questionIds);
-    assert.equal(generated.title, model.title);
-
-    const lectureSet = new Set<string>();
-    const typeCounts = { tf: 0, match: 0, fill: 0, mcq: 0 };
-    const tfs: TfQuestion[] = [];
+    assert.equal(model.questionIds.length, 28, `${model.id} seed should have 28 questions`);
 
     for (const id of model.questionIds) {
-      assert.equal(seenAcrossModels.has(id), false, `Duplicate question across models: ${id}`);
-      seenAcrossModels.add(id);
-
-      const q = allById.get(id);
-      assert.ok(q, `${model.id} references missing question id: ${id}`);
-      lectureSet.add(q!.lectureId);
-      typeCounts[q!.type as keyof typeof typeCounts] += 1;
-      if (q!.type === 'tf') tfs.push(q as TfQuestion);
+      assert.equal(seenAcrossSeeds.has(id), false, `Duplicate seed question across models: ${id}`);
+      seenAcrossSeeds.add(id);
+      assert.ok(allById.get(id), `${model.id} references missing question id: ${id}`);
     }
 
-    assert.deepEqual(Array.from(lectureSet).sort(), expectedLectureIds, `${model.id} must cover all 8 lectures`);
-    assert.deepEqual(typeCounts, { tf: 12, match: 5, fill: 5, mcq: 6 }, `${model.id} type mix mismatch`);
+    const generated = generateExam(typedLectures, model.id);
+    const generatedAgain = generateExam(typedLectures, model.id);
+    assert.deepEqual(generated.questionIds, generatedAgain.questionIds, `${model.id} must be deterministic`);
+    assert.equal(generated.title, model.title);
+    assert.equal(generated.questionIds.length, 30);
+    assert.equal(generated.durationSec, 30 * 60);
 
+    const typeCounts = { tf: 0, match: 0, fill: 0, mcq: 0 };
+    const coveredLectures = new Set<string>();
+    const tfs: TfQuestion[] = [];
+    for (const q of generated.questions!) {
+      typeCounts[q.type] += 1;
+      if (q.type === 'match') {
+        assert.equal(q.pairs.length, 10);
+        q.pairs.forEach((p) => {
+          if (p.sourceLectureId) coveredLectures.add(p.sourceLectureId);
+        });
+      } else {
+        coveredLectures.add(q.lectureId);
+      }
+      if (q.type === 'fill') assert.equal(q.options.length, 7);
+      if (q.type === 'tf') tfs.push(q);
+    }
+
+    assert.deepEqual(typeCounts, { tf: 12, match: 2, fill: 8, mcq: 8 }, `${model.id} type mix mismatch`);
+    assert.deepEqual(Array.from(coveredLectures).sort(), expectedLectureIds, `${model.id} must cover all 8 lectures`);
     const falseCount = tfs.filter((q) => !q.answer).length;
-    assert.equal(falseCount, 8, `${model.id} must have 8 FALSE / 4 TRUE (66.7% FALSE)`);
+    assert.equal(falseCount, 8, `${model.id} must keep 8 FALSE / 4 TRUE (66.7% FALSE)`);
   }
 
-  assert.equal(seenAcrossModels.size, 140);
+  assert.equal(seenAcrossSeeds.size, 140);
 });

@@ -1,7 +1,7 @@
 import React from 'react';
 import { RotateCcw } from 'lucide-react';
 import type { AnswerRecord, Question } from '../types/quiz';
-import { isRecordAnswered } from '../utils/examEngine';
+import { isRecordAnswered, isTfAwaitingCorrection } from '../utils/examEngine';
 import { Modal } from './Modal';
 
 interface QuestionMapModalProps {
@@ -32,7 +32,7 @@ export function QuestionMapModal({
   const stats = questions.reduce(
     (acc, q) => {
       const rec = answers[q.id];
-      if (!isRecordAnswered(q, rec)) acc.unanswered += 1;
+      if (!isRecordAnswered(q, rec) || isTfAwaitingCorrection(q, rec, true)) acc.unanswered += 1;
       else if (rec?.isCorrect) acc.correct += 1;
       else acc.wrong += 1;
       return acc;
@@ -72,11 +72,14 @@ export function QuestionMapModal({
           {questions.map((q, idx) => {
             const rec = answers[q.id];
             const answered = isRecordAnswered(q, rec);
+            const awaiting = answered && isTfAwaitingCorrection(q, rec, true);
             const isCurrent = idx === currentIndex;
             const marked = bookmarkSet.has(q.id);
 
             let cls = 'border-[#E6E2D8] bg-white text-[#475569] hover:border-[#0F766E]';
-            if (answered) {
+            if (awaiting) {
+              cls = 'border-[#0F766E]/40 bg-[#F0FDFA] text-[#0F766E]';
+            } else if (answered) {
               cls = rec?.isCorrect
                 ? 'border-[#059669] bg-[#ECFDF5] text-[#065F46]'
                 : 'border-[#E11D48] bg-[#FFF1F2] text-[#9F1239]';

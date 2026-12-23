@@ -9,6 +9,7 @@ import type { AnswerRecord, LectureMeta, MatchQuestion, Question, TfQuestion } f
 import {
   getTypeLabel,
   isRecordAnswered,
+  isTfAwaitingCorrection,
   seededShuffle,
   splitBlankSentence,
   splitWrongSegment,
@@ -22,6 +23,11 @@ const PAIR_PALETTES = [
   'bg-amber-50 border-amber-500 text-amber-900',
   'bg-indigo-50 border-indigo-400 text-indigo-900',
   'bg-sky-50 border-sky-500 text-sky-900',
+  'bg-violet-50 border-violet-400 text-violet-900',
+  'bg-cyan-50 border-cyan-500 text-cyan-900',
+  'bg-orange-50 border-orange-400 text-orange-900',
+  'bg-fuchsia-50 border-fuchsia-400 text-fuchsia-900',
+  'bg-lime-50 border-lime-600 text-lime-900',
   'bg-stone-100 border-stone-500 text-stone-900',
 ];
 
@@ -81,6 +87,12 @@ export function QuestionCard({
     return seededShuffle([question.correction, ...distractors], `${question.id}-corr`);
   }, [question]);
 
+  const hasCorrectionStep = Boolean(onSelectCorrection) && correctionOptions.length > 0;
+  const awaitingCorrection =
+    revealed && isTfAwaitingCorrection(question, record, hasCorrectionStep);
+  const isGradedCorrect = revealed && !awaitingCorrection && Boolean(record?.isCorrect);
+  const isGradedWrong = revealed && !awaitingCorrection && !record?.isCorrect;
+
   const handleLeftTap = (leftId: string) => {
     if (question.type !== 'match' || revealed) return;
     setActiveLeftId((prev) => (prev === leftId ? null : leftId));
@@ -108,11 +120,13 @@ export function QuestionCard({
     onUpdateMatch(current);
   };
 
-  const cardBorderClass = isCorrect
-    ? 'border-[#059669]'
-    : isWrong
-      ? 'border-[#E11D48]'
-      : 'border-[#E6E2D8]';
+  const cardBorderClass = awaitingCorrection
+    ? 'border-[#0F766E]/60'
+    : isGradedCorrect
+      ? 'border-[#059669]'
+      : isGradedWrong
+        ? 'border-[#E11D48]'
+        : 'border-[#E6E2D8]';
 
   return (
     <article
@@ -135,7 +149,9 @@ export function QuestionCard({
             </span>
           )}
           <span className="font-semibold text-[#0F766E]">
-            {lecture?.shortLabel ?? question.lectureId.toUpperCase()}
+            {question.lectureId === 'mixed'
+              ? 'L1–L10'
+              : lecture?.shortLabel ?? question.lectureId.toUpperCase()}
           </span>
           <span aria-hidden="true" className="text-[#CBD5E1]">
             ·
@@ -151,10 +167,16 @@ export function QuestionCard({
           {revealed && (
             <span
               className={`mr-1 inline-flex items-center gap-1 text-xs font-semibold ${
-                isCorrect ? 'text-[#059669]' : 'text-[#E11D48]'
+                awaitingCorrection
+                  ? 'text-[#0F766E]'
+                  : isGradedCorrect
+                    ? 'text-[#059669]'
+                    : 'text-[#E11D48]'
               }`}
             >
-              {isCorrect ? (
+              {awaitingCorrection ? (
+                <span>Pick correction</span>
+              ) : isGradedCorrect ? (
                 <>
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   <span>Correct</span>
@@ -249,6 +271,7 @@ export function QuestionCard({
           question={question}
           record={record}
           revealed={revealed}
+          awaitingCorrection={awaitingCorrection}
           correctionOptions={correctionOptions}
           onAnswerTf={onAnswerTf}
           onSelectCorrection={onSelectCorrection}
@@ -285,12 +308,14 @@ export function QuestionCard({
             <DiagramFigure diagramId={question.diagramId} caption={question.diagramCaption} />
           )}
           <p className="mt-2.5 text-xs text-[#64748B]">
-            Tap a term from the word bank to complete the statement:
+            Tap a term from the {question.options.length}-choice word bank to complete the statement:
           </p>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            {question.options.map((opt) => {
+            {question.options.map((opt, idx) => {
               const selected = record?.selectedFill === opt;
               const isAnswer = opt === question.correctOption;
+              const isOddLast =
+                question.options.length % 2 === 1 && idx === question.options.length - 1;
 
               let btnClass =
                 'border-[#E6E2D8] bg-white text-[#1E293B] hover:border-[#0F766E] hover:bg-[#F0FDFA]';
@@ -312,7 +337,9 @@ export function QuestionCard({
                   type="button"
                   disabled={revealed}
                   onClick={() => onAnswerFill(opt)}
-                  className={`min-h-[44px] rounded-lg border px-3 py-2 text-left text-sm leading-snug transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] disabled:cursor-default ${btnClass}`}
+                  className={`min-h-[44px] rounded-lg border px-3 py-2 text-sm leading-snug transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] disabled:cursor-default ${
+                    isOddLast ? 'col-span-2 text-center' : 'text-left'
+                  } ${btnClass}`}
                 >
                   {opt}
                 </button>
@@ -325,6 +352,7 @@ export function QuestionCard({
       {question.type === 'match' && (
         <MatchQuestionBody
           question={question}
+          lectureMap={lectureMap}
           shuffledRight={shuffledRightPairs}
           selections={record?.matchSelections ?? {}}
           activeLeftId={activeLeftId}
@@ -336,14 +364,13 @@ export function QuestionCard({
       )}
 
       {/* Instant Smart Explanation / Correction + Individual Retry */}
-      {revealed && (
+      {revealed && !awaitingCorrection && (
         <div className="mt-4 space-y-2.5">
           {question.type === 'tf' &&
             !question.answer &&
-            question.correction &&
-            (isWrong || !onSelectCorrection || correctionOptions.length === 0 || Boolean(record?.selectedCorrection)) && (
+            question.correction && (
             <div className="rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] px-3.5 py-2.5 text-sm">
-              <div className="mb-1 text-xs font-semibold text-[#475569]">Exact Correction</div>
+              <div className="mb-1.5 text-xs font-semibold text-[#475569]">Exact Correction</div>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 leading-snug">
                 <span className="rounded bg-[#FFF1F2] px-1.5 py-0.5 text-[#E11D48] line-through">
                   {question.wrongSegment}
@@ -355,29 +382,29 @@ export function QuestionCard({
                   {question.correction}
                 </span>
               </div>
+              {record?.selectedCorrection &&
+                record.selectedCorrection !== question.correction && (
+                  <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-[#E6E2D8] pt-2 text-xs leading-snug">
+                    <span className="font-semibold text-[#E11D48]">Your correction:</span>
+                    <span className="rounded bg-[#FFF1F2] px-1.5 py-0.5 text-[#9F1239] line-through">
+                      {record.selectedCorrection}
+                    </span>
+                  </div>
+                )}
             </div>
           )}
 
-          {!(
-            question.type === 'tf' &&
-            !question.answer &&
-            record?.selectedTf === false &&
-            Boolean(onSelectCorrection) &&
-            correctionOptions.length > 0 &&
-            !record?.selectedCorrection
-          ) && (
-            <div className="rounded-r-lg border border-amber-200 border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] px-3.5 py-2.5 text-sm leading-relaxed text-[#78350F]">
-              <span className="font-semibold text-[#92400E]">Key Rule: </span>
-              {question.explanation}
-              {question.slideRef && (
-                <span className="ml-1.5 font-mono text-[11px] text-[#B45309]">
-                  ({question.slideRef})
-                </span>
-              )}
-            </div>
-          )}
+          <div className="rounded-r-lg border border-amber-200 border-l-4 border-l-[#F59E0B] bg-[#FFFBEB] px-3.5 py-2.5 text-sm leading-relaxed text-[#78350F]">
+            <span className="font-semibold text-[#92400E]">Key Rule: </span>
+            {question.explanation}
+            {question.slideRef && (
+              <span className="ml-1.5 font-mono text-[11px] text-[#B45309]">
+                ({question.slideRef})
+              </span>
+            )}
+          </div>
 
-          {isWrong && onRetry && (
+          {isGradedWrong && onRetry && (
             <div className="flex justify-end">
               <button
                 type="button"
@@ -399,6 +426,7 @@ interface TfQuestionBodyProps {
   question: TfQuestion;
   record?: AnswerRecord;
   revealed: boolean;
+  awaitingCorrection: boolean;
   correctionOptions: string[];
   onAnswerTf: (val: boolean) => void;
   onSelectCorrection?: (text: string) => void;
@@ -408,6 +436,7 @@ function TfQuestionBody({
   question,
   record,
   revealed,
+  awaitingCorrection,
   correctionOptions,
   onAnswerTf,
   onSelectCorrection,
@@ -425,7 +454,11 @@ function TfQuestionBody({
       'border-[#E6E2D8] bg-white text-[#1E293B] hover:border-[#0F766E] hover:bg-[#F0FDFA]';
 
     if (revealed) {
-      if (isAnswer) {
+      if (awaitingCorrection && isPicked) {
+        cls = 'border-[#0F766E] bg-[#F0FDFA] text-[#115E59]';
+      } else if (awaitingCorrection) {
+        cls = 'border-[#E6E2D8] bg-white text-[#64748B] opacity-70';
+      } else if (isAnswer) {
         cls = 'border-[#059669] bg-[#ECFDF5] text-[#065F46]';
       } else if (isPicked && !isAnswer) {
         cls = 'border-[#E11D48] bg-[#FFF1F2] text-[#9F1239]';
@@ -473,36 +506,58 @@ function TfQuestionBody({
         {renderBtn(false, 'False')}
       </div>
 
-      {/* Concise 3-option "Pick the right correction" step when student spots a False statement */}
+      {/* 3-option "Pick the right correction" step when student spots a False statement */}
       {revealed &&
         !question.answer &&
         selected === false &&
         onSelectCorrection &&
-        correctionOptions.length > 0 &&
-        !record?.selectedCorrection && (
-        <div className="mt-3 rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] p-3">
+        correctionOptions.length > 0 && (
+        <div
+          className="mt-3 rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] p-3"
+          data-testid="tf-correction-panel"
+        >
           <div className="mb-2 text-xs font-semibold text-[#475569]">
-            Quick verify: pick the right replacement
+            {record?.selectedCorrection
+              ? record.selectedCorrection === question.correction
+                ? 'Correction verified'
+                : 'Wrong correction — see your choice vs. the right replacement'
+              : 'Quick verify: pick the right replacement'}
           </div>
           <div className="space-y-1.5">
             {correctionOptions.map((opt) => {
+              const hasPicked = Boolean(record?.selectedCorrection);
               const picked = record?.selectedCorrection === opt;
               const right = opt === question.correction;
               let cls =
                 'border-[#E6E2D8] bg-white text-[#1E293B] hover:border-[#0F766E] hover:bg-[#F0FDFA]';
-              if (record?.selectedCorrection) {
-                if (right) cls = 'border-[#059669] bg-[#ECFDF5] text-[#065F46] font-medium';
-                else if (picked) cls = 'border-[#E11D48] bg-[#FFF1F2] text-[#9F1239]';
-                else cls = 'border-[#E6E2D8] bg-white text-[#64748B] opacity-70';
+              if (hasPicked) {
+                if (right) cls = 'border-[#059669] bg-[#ECFDF5] text-[#065F46] font-semibold';
+                else if (picked) cls = 'border-[#E11D48] bg-[#FFF1F2] text-[#9F1239] font-medium';
+                else cls = 'border-[#E6E2D8] bg-white text-[#64748B] opacity-65';
               }
               return (
                 <button
                   key={opt}
                   type="button"
+                  disabled={hasPicked}
                   onClick={() => onSelectCorrection(opt)}
-                  className={`min-h-[38px] w-full rounded-md border px-3 py-1.5 text-left text-xs leading-snug transition-colors ${cls}`}
+                  className={`flex min-h-[38px] w-full items-center justify-between gap-2 rounded-md border px-3 py-1.5 text-left text-xs leading-snug transition-colors disabled:cursor-default ${cls}`}
                 >
-                  {opt}
+                  <span className={hasPicked && picked && !right ? 'line-through' : ''}>
+                    {opt}
+                  </span>
+                  {hasPicked && right && (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[#059669]">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>Correct</span>
+                    </span>
+                  )}
+                  {hasPicked && picked && !right && (
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[#E11D48]">
+                      <XCircle className="h-3.5 w-3.5" />
+                      <span>Your choice</span>
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -515,6 +570,7 @@ function TfQuestionBody({
 
 interface MatchQuestionBodyProps {
   question: MatchQuestion;
+  lectureMap: Record<string, LectureMeta>;
   shuffledRight: MatchQuestion['pairs'];
   selections: Record<string, string>;
   activeLeftId: string | null;
@@ -526,6 +582,7 @@ interface MatchQuestionBodyProps {
 
 function MatchQuestionBody({
   question,
+  lectureMap,
   shuffledRight,
   selections,
   activeLeftId,
@@ -601,12 +658,20 @@ function MatchQuestionBody({
                 type="button"
                 disabled={revealed}
                 onClick={() => (selectedRight && !isActive ? onClearPair(pair.id) : onLeftTap(pair.id))}
-                className={`flex min-h-[48px] w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-xs leading-snug transition-colors sm:text-sm sm:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] disabled:cursor-default ${cls}`}
+                className={`flex min-h-[44px] w-full items-start gap-1.5 rounded-lg border px-2.5 py-2 text-left text-xs leading-snug transition-colors sm:text-sm sm:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] disabled:cursor-default ${cls}`}
               >
                 <span className="mt-0.5 font-mono text-[11px] font-semibold opacity-80 shrink-0 tabular-nums">
                   {idx + 1}.
                 </span>
-                <span className="flex-1">{pair.left}</span>
+                <span className="flex-1">
+                  <span className="block">{pair.left}</span>
+                  {pair.sourceLectureId && (
+                    <span className="mt-0.5 block font-mono text-[10px] font-medium opacity-60">
+                      {lectureMap[pair.sourceLectureId]?.shortLabel ??
+                        pair.sourceLectureId.toUpperCase()}
+                    </span>
+                  )}
+                </span>
               </button>
             );
           })}
@@ -638,7 +703,7 @@ function MatchQuestionBody({
                 type="button"
                 disabled={revealed || (!activeLeftId && !ownerLeftId)}
                 onClick={() => onRightTap(pair.id)}
-                className={`flex min-h-[48px] w-full items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-xs leading-snug transition-colors sm:text-sm sm:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] disabled:cursor-default ${cls}`}
+                className={`flex min-h-[44px] w-full items-start gap-1.5 rounded-lg border px-2.5 py-2 text-left text-xs leading-snug transition-colors sm:text-sm sm:px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] disabled:cursor-default ${cls}`}
               >
                 {ownerIdx !== undefined && (
                   <span className="mt-0.5 font-mono text-[11px] font-bold shrink-0 tabular-nums">
@@ -656,16 +721,26 @@ function MatchQuestionBody({
       {hasMistake && (
         <div className="mt-3 rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] p-3">
           <div className="mb-1.5 text-xs font-semibold text-[#475569]">Correct Pairs</div>
-          <ul className="space-y-1 text-xs leading-snug text-[#1E293B]">
-            {question.pairs.map((p) => (
-              <li key={p.id} className="flex flex-wrap gap-x-1.5">
-                <span className="font-semibold text-[#0F766E]">{p.left}</span>
-                <span className="text-[#64748B]" aria-hidden="true">
-                  →
-                </span>
-                <span>{p.right}</span>
-              </li>
-            ))}
+          <ul className="space-y-1.5 text-xs leading-snug text-[#1E293B]">
+            {question.pairs.map((p) => {
+              const srcLabel = p.sourceLectureId
+                ? lectureMap[p.sourceLectureId]?.shortLabel ?? p.sourceLectureId.toUpperCase()
+                : null;
+              return (
+                <li key={p.id} className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                  {srcLabel && (
+                    <span className="font-mono text-[10px] font-semibold text-[#64748B]">
+                      [{srcLabel}]
+                    </span>
+                  )}
+                  <span className="font-semibold text-[#0F766E]">{p.left}</span>
+                  <span className="text-[#64748B]" aria-hidden="true">
+                    →
+                  </span>
+                  <span>{p.right}</span>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

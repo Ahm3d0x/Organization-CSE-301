@@ -35,6 +35,8 @@ export interface MatchPair {
   id: string;
   left: string;
   right: string;
+  /** Optional source lecture id for cross-curriculum matching questions */
+  sourceLectureId?: string;
 }
 
 export interface MatchQuestion extends BaseQuestion {
@@ -47,7 +49,7 @@ export interface FillQuestion extends BaseQuestion {
   type: 'fill';
   /** Sentence containing the exact blank marker `_____` */
   sentence: string;
-  options: [string, string, string, string];
+  options: string[];
   correctOption: string;
 }
 
@@ -92,7 +94,7 @@ export interface AnswerRecord {
   updatedAt: number;
 }
 
-export type ExamMode = 'final' | string; // 'final' or lectureId
+export type ExamMode = 'final' | string; // 'final', 'model-1'..'model-5', or legacy lectureId
 
 export interface ExamAttempt {
   id: string;
@@ -102,6 +104,8 @@ export interface ExamAttempt {
   submittedAt: number;
   durationSec: number;
   questionIds: string[];
+  /** Snapshot of generated exam questions (preserves cross-curriculum matching & expanded fill banks) */
+  customQuestions?: Question[];
   answers: Record<string, AnswerRecord>;
   score: number;
   total: number;

@@ -10,6 +10,11 @@ import type {
   TypeFilter,
 } from '../types/quiz';
 import { FINAL_EXAM_MODELS } from '../data/finalModels.js';
+import {
+  buildComprehensiveExam,
+  createSeededRng,
+  MIXED_LECTURE_ID,
+} from './examComposer';
 
 export interface FinalExamModelMeta {
   id: string;
@@ -69,12 +74,37 @@ export function gradeQuestion(question: Question, record: AnswerRecord): boolean
     case 'mcq':
       return record.selectedMcqIndex === question.correctIndex;
     case 'tf':
-      return record.selectedTf === question.answer;
+      if (record.selectedTf !== question.answer) return false;
+      if (
+        !question.answer &&
+        question.correction &&
+        typeof record.selectedCorrection === 'string' &&
+        record.selectedCorrection.length > 0
+      ) {
+        return record.selectedCorrection === question.correction;
+      }
+      return true;
     case 'fill':
       return record.selectedFill === question.correctOption;
     case 'match':
       return gradeMatch(question, record.matchSelections ?? {});
   }
+}
+
+export function isTfAwaitingCorrection(
+  question: Question,
+  record?: AnswerRecord,
+  hasCorrectionStep: boolean = true
+): boolean {
+  return (
+    hasCorrectionStep &&
+    question.type === 'tf' &&
+    !question.answer &&
+    Boolean(question.correction) &&
+    Boolean(question.distractorCorrections?.length) &&
+    record?.selectedTf === false &&
+    !record?.selectedCorrection
+  );
 }
 
 export function isRecordAnswered(question: Question, record?: AnswerRecord): boolean {
@@ -149,14 +179,15 @@ export interface GeneratedExam {
   mode: ExamMode;
   title: string;
   questionIds: string[];
+  questions?: Question[];
   durationSec: number;
 }
 
 /**
  * Generates a balanced mixed exam:
- * - 'final': 25 mixed questions across all loaded lectures (25 min)
- * - 'model-1'..'model-5': deterministic non-overlapping 28-question Final Exam Models (28 min)
- * - lectureId: 20 mixed questions from that lecture (20 min)
+ * - 'final': fresh random 30-question Comprehensive Exam (12 T/F, 2x10-pair Match, 8 Fill with 7 choices, 8 MCQ · 30 min)
+ * - 'model-1'..'model-5': deterministic seeded 30-question Comprehensive Mock Exams spanning all L1–L10
+ * - lectureId: legacy fallback (20 mixed questions from that lecture)
  */
 export function generateExam(
   lectures: LectureMeta[],
@@ -166,70 +197,20 @@ export function generateExam(
   const prebuiltModels = FINAL_EXAM_MODELS as FinalExamModelMeta[];
   const matchedModel = prebuiltModels.find((m) => m.id === mode);
   if (matchedModel) {
-    return {
+    return buildComprehensiveExam(lectures, {
       mode: matchedModel.id,
       title: matchedModel.title,
-      questionIds: [...matchedModel.questionIds],
-      durationSec: matchedModel.durationSec,
-    };
+      seedQuestionIds: matchedModel.questionIds,
+      rng: createSeededRng(matchedModel.id),
+    });
   }
 
   if (mode === 'final') {
-    const all = lectures.flatMap((l) => l.questions);
-    const targetCount = Math.min(25, all.length);
-    const byType: Record<QuestionType, Question[]> = {
-      mcq: shuffleArray(
-        all.filter((q) => q.type === 'mcq'),
-        rng
-      ),
-      tf: shuffleArray(
-        all.filter((q) => q.type === 'tf'),
-        rng
-      ),
-      fill: shuffleArray(
-        all.filter((q) => q.type === 'fill'),
-        rng
-      ),
-      match: shuffleArray(
-        all.filter((q) => q.type === 'match'),
-        rng
-      ),
-    };
-
-    // Exam-aligned mix prioritizing T/F, Matching, and Fill over MCQ (total 25)
-    const desired: Record<QuestionType, number> = {
-      tf: 10,
-      match: 5,
-      fill: 5,
-      mcq: 5,
-    };
-
-    const picked: Question[] = [];
-    const used = new Set<string>();
-    (Object.keys(desired) as QuestionType[]).forEach((t) => {
-      for (const q of byType[t].slice(0, desired[t])) {
-        picked.push(q);
-        used.add(q.id);
-      }
-    });
-
-    if (picked.length < targetCount) {
-      const remaining = shuffleArray(
-        all.filter((q) => !used.has(q.id)),
-        rng
-      );
-      for (const q of remaining) {
-        if (picked.length >= targetCount) break;
-        picked.push(q);
-      }
-    }
-
-    return {
+    return buildComprehensiveExam(lectures, {
       mode: 'final',
-      title: 'Mixed Final Exam Simulator',
-      questionIds: shuffleArray(picked, rng).map((q) => q.id),
-      durationSec: 25 * 60,
-    };
+      title: 'Comprehensive Mixed Exam',
+      rng,
+    });
   }
 
   const lecture = lectures.find((l) => l.id === mode);
@@ -284,17 +265,26 @@ export function evaluateExam(
   const total = questions.length;
   const accuracy = total === 0 ? 0 : Math.round((score / total) * 100);
 
+  const byLecture = lectures
+    .filter((l) => lecStats.has(l.id))
+    .map((l) => ({
+      lectureId: l.id,
+      label: lectureLookup.get(l.id) ?? l.id,
+      ...(lecStats.get(l.id) ?? { correct: 0, total: 0 }),
+    }));
+  if (lecStats.has(MIXED_LECTURE_ID)) {
+    byLecture.push({
+      lectureId: MIXED_LECTURE_ID,
+      label: 'Mixed (L1–L10)',
+      ...(lecStats.get(MIXED_LECTURE_ID) ?? { correct: 0, total: 0 }),
+    });
+  }
+
   return {
     score,
     total,
     accuracy,
-    byLecture: lectures
-      .filter((l) => lecStats.has(l.id))
-      .map((l) => ({
-        lectureId: l.id,
-        label: lectureLookup.get(l.id) ?? l.id,
-        ...(lecStats.get(l.id) ?? { correct: 0, total: 0 }),
-      })),
+    byLecture,
     byType: (['tf', 'match', 'fill', 'mcq'] as QuestionType[])
       .filter((t) => typeStats.has(t))
       .map((type) => ({
@@ -322,6 +312,7 @@ export function createExamAttempt(
     submittedAt,
     durationSec: exam.durationSec,
     questionIds: exam.questionIds,
+    customQuestions: questions,
     answers,
     score: breakdown.score,
     total: breakdown.total,

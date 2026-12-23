@@ -22,11 +22,12 @@ import {
   gradeQuestion,
   isMatchComplete,
   isRecordAnswered,
+  isTfAwaitingCorrection,
   shuffleArray,
 } from '../utils/examEngine';
 import {
   applyShuffleOrder,
-  resolveQuestionIndex,
+  resolveInitialQuestionIndex,
   sanitizePracticeSession,
 } from '../utils/practiceSession';
 import { loadPracticeSession, savePracticeSession } from '../utils/storage';
@@ -101,8 +102,9 @@ export function PracticeView({
       retrySubsetIds: null,
     });
     const initialVisible = applyShuffleOrder(initialFiltered, initialSession.shuffledOrder);
-    return resolveQuestionIndex(initialVisible, initialSession.questionId);
+    return resolveInitialQuestionIndex(initialVisible, initialSession, answers);
   });
+  const hasExplicitNavRef = useRef<boolean>(Boolean(initialSession.explicit));
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
@@ -160,16 +162,90 @@ export function PracticeView({
 
   const currentQuestion = visibleQuestions[currentIndex] ?? null;
 
-  // Persist last viewed question & filters so reopening resumes at the exact spot
+  const latestSessionRef = useRef<{
+    questionId: string | null;
+    lectureFilter: string;
+    typeFilter: TypeFilter;
+    statusFilter: StatusFilter;
+    shuffledOrder: string[] | null;
+  }>({
+    questionId: currentQuestion?.id ?? null,
+    lectureFilter,
+    typeFilter,
+    statusFilter,
+    shuffledOrder,
+  });
+  latestSessionRef.current = {
+    questionId: currentQuestion?.id ?? null,
+    lectureFilter,
+    typeFilter,
+    statusFilter,
+    shuffledOrder,
+  };
+
+  const commitSession = (
+    overrides: Partial<{
+      questionId: string | null;
+      lectureFilter: string;
+      typeFilter: TypeFilter;
+      statusFilter: StatusFilter;
+      shuffledOrder: string[] | null;
+    }>,
+    explicit: boolean = true
+  ) => {
+    if (explicit) hasExplicitNavRef.current = true;
+    const next = {
+      ...latestSessionRef.current,
+      ...overrides,
+      explicit: explicit || hasExplicitNavRef.current,
+      updatedAt: Date.now(),
+    };
+    latestSessionRef.current = {
+      questionId: next.questionId,
+      lectureFilter: next.lectureFilter,
+      typeFilter: next.typeFilter,
+      statusFilter: next.statusFilter,
+      shuffledOrder: next.shuffledOrder,
+    };
+    savePracticeSession(next);
+  };
+
+  // Persist last viewed question & filters only once the user has an explicit session
   useEffect(() => {
+    if (!hasExplicitNavRef.current) return;
     savePracticeSession({
       questionId: currentQuestion?.id ?? null,
       lectureFilter,
       typeFilter,
       statusFilter,
       shuffledOrder,
+      explicit: true,
+      updatedAt: Date.now(),
     });
   }, [currentQuestion?.id, lectureFilter, typeFilter, statusFilter, shuffledOrder]);
+
+  // Flush position synchronously when browser hides or closes the page (e.g., mobile tab switch)
+  useEffect(() => {
+    const flush = () => {
+      if (!hasExplicitNavRef.current) return;
+      savePracticeSession({
+        ...latestSessionRef.current,
+        explicit: true,
+        updatedAt: Date.now(),
+      });
+    };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('beforeunload', flush);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
 
   // Overall progress stats (scoped to active lecture filter for quick clarity)
   const scopeQuestions = useMemo(
@@ -186,6 +262,7 @@ export function PracticeView({
     for (const q of scopeQuestions) {
       const rec = answers[q.id];
       if (!isRecordAnswered(q, rec)) continue;
+      if (isTfAwaitingCorrection(q, rec, true)) continue;
       if (rec?.isCorrect) correct += 1;
       else wrong += 1;
     }
@@ -197,7 +274,8 @@ export function PracticeView({
       allQuestions
         .filter((q) => {
           const rec = answers[q.id];
-          return isRecordAnswered(q, rec) && !rec?.isCorrect;
+          if (!isRecordAnswered(q, rec) || isTfAwaitingCorrection(q, rec, true)) return false;
+          return !rec?.isCorrect;
         })
         .map((q) => q.id),
     [allQuestions, answers]
@@ -225,7 +303,11 @@ export function PracticeView({
     autoTimerRef.current = window.setTimeout(() => {
       autoTimerRef.current = null;
       setAutoAdvanceRunId(null);
-      setCurrentIndex((prev) => Math.min(prev + 1, visibleQuestions.length - 1));
+      setCurrentIndex((prev) => {
+        const nextIdx = Math.min(prev + 1, visibleQuestions.length - 1);
+        commitSession({ questionId: visibleQuestions[nextIdx]?.id ?? null }, true);
+        return nextIdx;
+      });
     }, AUTO_ADVANCE_DELAY_MS);
   };
 
@@ -234,6 +316,7 @@ export function PracticeView({
     setRetrySubsetIds(null);
     setLectureFilter(id);
     setCurrentIndex(0);
+    commitSession({ lectureFilter: id, questionId: null }, true);
   };
 
   const handleSelectType = (t: TypeFilter) => {
@@ -241,6 +324,7 @@ export function PracticeView({
     setRetrySubsetIds(null);
     setTypeFilter(t);
     setCurrentIndex(0);
+    commitSession({ typeFilter: t, questionId: null }, true);
   };
 
   const handleSelectStatus = (s: StatusFilter) => {
@@ -248,12 +332,15 @@ export function PracticeView({
     setRetrySubsetIds(null);
     setStatusFilter(s);
     setCurrentIndex(0);
+    commitSession({ statusFilter: s, questionId: null }, true);
   };
 
   const handleShuffle = () => {
     clearAutoTimer();
-    setShuffledOrder(shuffleArray(allQuestions).map((q) => q.id));
+    const order = shuffleArray(allQuestions).map((q) => q.id);
+    setShuffledOrder(order);
     setCurrentIndex(0);
+    commitSession({ shuffledOrder: order, questionId: order[0] ?? null }, true);
   };
 
   const handleClearFilters = () => {
@@ -263,6 +350,10 @@ export function PracticeView({
     setTypeFilter('all');
     setStatusFilter('all');
     setCurrentIndex(0);
+    commitSession(
+      { lectureFilter: 'all', typeFilter: 'all', statusFilter: 'all', questionId: null },
+      true
+    );
   };
 
   const handleConfirmResetWrong = () => {
@@ -273,6 +364,7 @@ export function PracticeView({
     setRetrySubsetIds(subset);
     setStatusFilter('all');
     setCurrentIndex(0);
+    commitSession({ statusFilter: 'all', questionId: subset[0] ?? null }, true);
   };
 
   const handleConfirmResetScope = () => {
@@ -281,6 +373,7 @@ export function PracticeView({
     onBulkResetIds(ids);
     setRetrySubsetIds(null);
     setCurrentIndex(0);
+    commitSession({ questionId: scopeQuestions[0]?.id ?? null }, true);
   };
 
   const handleAnswerMcq = (q: Question, optionIndex: number) => {
@@ -293,6 +386,7 @@ export function PracticeView({
       updatedAt: Date.now(),
     };
     rec.isCorrect = gradeQuestion(q, rec);
+    commitSession({ questionId: q.id }, true);
     onUpdateAnswer(q.id, rec);
     scheduleAutoAdvance(rec.isCorrect);
   };
@@ -307,6 +401,7 @@ export function PracticeView({
       updatedAt: Date.now(),
     };
     rec.isCorrect = gradeQuestion(q, rec);
+    commitSession({ questionId: q.id }, true);
     onUpdateAnswer(q.id, rec);
     // Only auto-advance on a correct True answer; for False statements wait for the correction choice.
     if (q.answer) {
@@ -319,14 +414,17 @@ export function PracticeView({
   const handleSelectCorrection = (q: Question, text: string) => {
     clearAutoTimer();
     const prev = answers[q.id];
-    if (!prev) return;
-    onUpdateAnswer(q.id, {
+    if (!prev || q.type !== 'tf') return;
+    const nextRec: AnswerRecord = {
       ...prev,
       selectedCorrection: text,
+      isCorrect: false,
       updatedAt: Date.now(),
-    });
-    const isRightCorrection = q.type === 'tf' && Boolean(q.correction) && text === q.correction;
-    scheduleAutoAdvance(prev.isCorrect && isRightCorrection);
+    };
+    nextRec.isCorrect = gradeQuestion(q, nextRec);
+    commitSession({ questionId: q.id }, true);
+    onUpdateAnswer(q.id, nextRec);
+    scheduleAutoAdvance(nextRec.isCorrect);
   };
 
   const handleAnswerFill = (q: Question, option: string) => {
@@ -339,6 +437,7 @@ export function PracticeView({
       updatedAt: Date.now(),
     };
     rec.isCorrect = gradeQuestion(q, rec);
+    commitSession({ questionId: q.id }, true);
     onUpdateAnswer(q.id, rec);
     scheduleAutoAdvance(rec.isCorrect);
   };
@@ -354,6 +453,7 @@ export function PracticeView({
       updatedAt: Date.now(),
     };
     rec.isCorrect = complete ? gradeQuestion(q, rec) : false;
+    commitSession({ questionId: q.id }, true);
     onUpdateAnswer(q.id, rec);
     if (complete) {
       scheduleAutoAdvance(rec.isCorrect);
@@ -364,6 +464,7 @@ export function PracticeView({
 
   const handleRetryQuestion = (questionId: string) => {
     clearAutoTimer();
+    commitSession({ questionId }, true);
     onUpdateAnswer(questionId, null);
   };
 
@@ -741,7 +842,11 @@ export function PracticeView({
                 disabled={currentIndex === 0}
                 onClick={() => {
                   clearAutoTimer();
-                  setCurrentIndex((prev) => Math.max(0, prev - 1));
+                  setCurrentIndex((prev) => {
+                    const nextIdx = Math.max(0, prev - 1);
+                    commitSession({ questionId: visibleQuestions[nextIdx]?.id ?? null }, true);
+                    return nextIdx;
+                  });
                 }}
                 className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[#E6E2D8] bg-white px-4 py-2 text-sm font-medium text-[#1E293B] transition-colors hover:border-[#0F766E] hover:bg-[#F0FDFA] disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap shrink-0"
               >
@@ -767,7 +872,11 @@ export function PracticeView({
                 disabled={currentIndex >= visibleQuestions.length - 1}
                 onClick={() => {
                   clearAutoTimer();
-                  setCurrentIndex((prev) => Math.min(visibleQuestions.length - 1, prev + 1));
+                  setCurrentIndex((prev) => {
+                    const nextIdx = Math.min(visibleQuestions.length - 1, prev + 1);
+                    commitSession({ questionId: visibleQuestions[nextIdx]?.id ?? null }, true);
+                    return nextIdx;
+                  });
                 }}
                 className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-[#0F766E] bg-[#0F766E] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#115E59] disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap shrink-0"
               >
@@ -817,6 +926,7 @@ export function PracticeView({
         onSelectIndex={(idx) => {
           clearAutoTimer();
           setCurrentIndex(idx);
+          commitSession({ questionId: visibleQuestions[idx]?.id ?? null }, true);
         }}
         wrongCount={allWrongIds.length}
         onRequestResetWrong={() => setConfirmResetWrongOpen(true)}

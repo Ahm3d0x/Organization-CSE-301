@@ -1,4 +1,4 @@
-import type { ActiveTab, Question, StatusFilter, TypeFilter } from '../types/quiz';
+import type { ActiveTab, AnswerRecord, Question, StatusFilter, TypeFilter } from '../types/quiz';
 
 export interface PracticeSessionState {
   questionId: string | null;
@@ -6,6 +6,9 @@ export interface PracticeSessionState {
   typeFilter: TypeFilter;
   statusFilter: StatusFilter;
   shuffledOrder: string[] | null;
+  /** True once the user explicitly navigated, answered, shuffled, or filtered. */
+  explicit?: boolean;
+  updatedAt?: number;
 }
 
 export const DEFAULT_PRACTICE_SESSION: PracticeSessionState = {
@@ -14,6 +17,8 @@ export const DEFAULT_PRACTICE_SESSION: PracticeSessionState = {
   typeFilter: 'all',
   statusFilter: 'all',
   shuffledOrder: null,
+  explicit: false,
+  updatedAt: 0,
 };
 
 const VALID_TABS: ReadonlySet<ActiveTab> = new Set([
@@ -86,12 +91,20 @@ export function sanitizePracticeSession(
       ? [...candidate.shuffledOrder]
       : null;
 
+  const explicit = candidate.explicit === true;
+  const updatedAt =
+    typeof candidate.updatedAt === 'number' && Number.isFinite(candidate.updatedAt)
+      ? candidate.updatedAt
+      : 0;
+
   return {
     questionId,
     lectureFilter,
     typeFilter,
     statusFilter,
     shuffledOrder,
+    explicit,
+    updatedAt,
   };
 }
 
@@ -106,6 +119,53 @@ export function resolveQuestionIndex(
   if (!savedQuestionId || questions.length === 0) return 0;
   const idx = questions.findIndex((q) => q.id === savedQuestionId);
   return idx >= 0 ? idx : 0;
+}
+
+/**
+ * Resolves the initial question index on app open:
+ * 1. If the user explicitly navigated/answered in a saved session, return that exact question.
+ * 2. Otherwise, if answered history already exists (e.g., first open after session tracking was added),
+ *    resume at the next unanswered question after the most recently answered item (or first unanswered).
+ * 3. Otherwise fall back to savedQuestionId or index 0.
+ */
+export function resolveInitialQuestionIndex(
+  questions: Pick<Question, 'id'>[],
+  session: PracticeSessionState,
+  answers: Record<string, Pick<AnswerRecord, 'updatedAt'>>
+): number {
+  if (questions.length === 0) return 0;
+
+  if (session.explicit && session.questionId) {
+    const exact = questions.findIndex((q) => q.id === session.questionId);
+    if (exact >= 0) return exact;
+  }
+
+  let latestIdx = -1;
+  let latestTime = -1;
+  let firstUnansweredIdx = -1;
+
+  for (let i = 0; i < questions.length; i += 1) {
+    const rec = answers[questions[i].id];
+    if (rec) {
+      const ts = typeof rec.updatedAt === 'number' ? rec.updatedAt : 0;
+      if (ts >= latestTime) {
+        latestTime = ts;
+        latestIdx = i;
+      }
+    } else if (firstUnansweredIdx === -1) {
+      firstUnansweredIdx = i;
+    }
+  }
+
+  if (latestIdx >= 0) {
+    for (let i = latestIdx + 1; i < questions.length; i += 1) {
+      if (!answers[questions[i].id]) return i;
+    }
+    if (firstUnansweredIdx >= 0) return firstUnansweredIdx;
+    return latestIdx;
+  }
+
+  return resolveQuestionIndex(questions, session.questionId);
 }
 
 /**

@@ -111,9 +111,12 @@ export function ExamsView({
   const startExam = (mode: ExamMode) => {
     clearAutoTimer();
     const generated = generateExam(lectures, mode);
-    const qs = generated.questionIds
-      .map((id) => questionMap[id])
-      .filter((q): q is Question => Boolean(q));
+    const qs =
+      generated.questions && generated.questions.length > 0
+        ? generated.questions
+        : generated.questionIds
+            .map((id) => questionMap[id])
+            .filter((q): q is Question => Boolean(q));
 
     setExamMode(generated.mode);
     setExamTitle(generated.title);
@@ -151,9 +154,12 @@ export function ExamsView({
   };
 
   const viewPastAttempt = (attempt: ExamAttempt) => {
-    const qs = attempt.questionIds
-      .map((id) => questionMap[id])
-      .filter((q): q is Question => Boolean(q));
+    const qs =
+      attempt.customQuestions && attempt.customQuestions.length > 0
+        ? attempt.customQuestions
+        : attempt.questionIds
+            .map((id) => questionMap[id])
+            .filter((q): q is Question => Boolean(q));
     setExamMode(attempt.mode);
     setExamTitle(attempt.title);
     setExamQuestions(qs);
@@ -185,19 +191,18 @@ export function ExamsView({
 
   // ==================== SETUP SCREEN ====================
   if (phase === 'setup') {
-    const totalAll = lectures.reduce((sum, l) => sum + l.questions.length, 0);
     return (
       <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-5 sm:px-6 sm:py-7">
-        {/* Primary Mixed Final Simulator Card */}
+        {/* Primary Comprehensive Mixed Exam Card */}
         <section className="rounded-xl border border-[#E6E2D8] bg-white p-5 sm:p-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
-              <div className="text-xs font-semibold text-[#0F766E]">Full Simulation</div>
+              <div className="text-xs font-semibold text-[#0F766E]">Full Syllabus · L1–L10</div>
               <h2 className="mt-1 text-lg font-semibold text-[#1E293B] sm:text-xl">
-                Mixed Final Exam Simulator
+                Comprehensive Mixed Exam
               </h2>
               <p className="mt-1 text-sm text-[#475569]">
-                {Math.min(25, totalAll)} mixed questions (T/F with Correction, Matching, Fill, MCQ) · 25-minute timer · No reveal until submit.
+                30 mixed questions across all chapters: 12 T/F + Fix · 2×10-pair cross-curriculum Matching · 8 Fill (7 choices each) · 8 MCQ · 30 min.
               </p>
             </div>
             <button
@@ -205,19 +210,19 @@ export function ExamsView({
               onClick={() => startExam('final')}
               className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-[#0F766E] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#115E59] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] whitespace-nowrap shrink-0"
             >
-              Start Final Exam
+              Start Random 30-Q Exam
             </button>
           </div>
         </section>
 
-        {/* 5 Pre-Built Final Exam Models */}
+        {/* 5 Comprehensive Mock Exam Models */}
         <section>
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-sm font-semibold text-[#1E293B]">
-              5 Pre-Built Final Exam Models
+              5 Comprehensive Mock Exams
             </h3>
             <span className="text-xs text-[#64748B]">
-              Non-overlapping · 140 unique questions · All L1–L10
+              30 Qs each · All L1–L10 · Cross-curriculum matching &amp; 7-choice fill
             </span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -230,62 +235,24 @@ export function ExamsView({
                   <div className="flex items-center gap-2 text-xs text-[#64748B] tabular-nums">
                     <span className="font-semibold text-[#0F766E]">Full Mock</span>
                     <span aria-hidden="true">·</span>
-                    <span>{model.questionIds.length} Qs / {Math.round(model.durationSec / 60)} min</span>
+                    <span>30 Qs / 30 min</span>
                   </div>
                   <h4 className="mt-1 text-base font-semibold text-[#1E293B]">
                     {model.title}
                   </h4>
                   <p className="mt-1 text-xs text-[#64748B]">
-                    {model.subtitle}
+                    All L1–L10 · 12 T/F · 2×10 Match · 8 Fill (7 choices) · 8 MCQ
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => startExam(model.id)}
-                  className="mt-4 inline-flex min-h-[40px] w-full items-center justify-center rounded-lg bg-[#0F766E] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#115E59] whitespace-nowrap"
+                  className="mt-4 inline-flex min-h-[40px] w-full items-center justify-center rounded-lg border border-[#0F766E] bg-white px-4 py-2 text-sm font-semibold text-[#0F766E] transition-colors hover:bg-[#F0FDFA] whitespace-nowrap"
                 >
                   Start {model.shortLabel}
                 </button>
               </div>
             ))}
-          </div>
-        </section>
-
-        {/* Lecture-Focused Quizzes */}
-        <section>
-          <h3 className="mb-3 text-sm font-semibold text-[#1E293B]">
-            Lecture-Focused Quizzes
-          </h3>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {lectures.map((lec) => {
-              const count = Math.min(20, lec.questions.length);
-              return (
-                <div
-                  key={lec.id}
-                  className="flex flex-col justify-between rounded-xl border border-[#E6E2D8] bg-white p-4"
-                >
-                  <div>
-                    <div className="flex items-center gap-2 text-xs text-[#64748B]">
-                      <span className="font-semibold text-[#0F766E]">{lec.shortLabel}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{lec.chapters}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="tabular-nums">{count} Qs / 20 min</span>
-                    </div>
-                    <h4 className="mt-1 text-base font-semibold text-[#1E293B]">
-                      {lec.title}: {lec.subtitle}
-                    </h4>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => startExam(lec.id)}
-                    className="mt-4 inline-flex min-h-[40px] w-full items-center justify-center rounded-lg border border-[#0F766E] bg-white px-4 py-2 text-sm font-semibold text-[#0F766E] transition-colors hover:bg-[#F0FDFA] whitespace-nowrap"
-                  >
-                    Start {lec.shortLabel} Quiz
-                  </button>
-                </div>
-              );
-            })}
           </div>
         </section>
 
@@ -691,7 +658,14 @@ export function ExamsView({
               }}
               onSelectCorrection={(text) => {
                 if (!activeRec) return;
-                updateOverride({ ...activeRec, selectedCorrection: text, updatedAt: Date.now() });
+                const next: AnswerRecord = {
+                  ...activeRec,
+                  selectedCorrection: text,
+                  isCorrect: false,
+                  updatedAt: Date.now(),
+                };
+                next.isCorrect = gradeQuestion(q, next);
+                updateOverride(next);
               }}
               onUpdateMatch={(sel) => {
                 const complete = q.type === 'match' && isMatchComplete(q, sel);

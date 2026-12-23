@@ -23,6 +23,7 @@ import {
   saveMicroOpsProgress,
   savePracticeAnswers,
 } from './utils/storage';
+import { gradeQuestion } from './utils/examEngine';
 import { sanitizeActiveTab } from './utils/practiceSession';
 import type { GradingResult, MicroOpsProgressRecord } from './types/microOps';
 import { PracticeView } from './components/PracticeView';
@@ -47,9 +48,20 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
     sanitizeActiveTab(loadActiveTab())
   );
-  const [answers, setAnswers] = useState<Record<string, AnswerRecord>>(() =>
-    loadPracticeAnswers()
-  );
+  const [answers, setAnswers] = useState<Record<string, AnswerRecord>>(() => {
+    const loaded = loadPracticeAnswers();
+    const normalized: Record<string, AnswerRecord> = {};
+    for (const [id, rec] of Object.entries(loaded)) {
+      const q = typedQuestionMap[id];
+      if (!q || !rec) {
+        normalized[id] = rec;
+        continue;
+      }
+      const graded = gradeQuestion(q, rec);
+      normalized[id] = rec.isCorrect === graded ? rec : { ...rec, isCorrect: graded };
+    }
+    return normalized;
+  });
   const [bookmarks, setBookmarks] = useState<string[]>(() => loadBookmarks());
   const [autoAdvance, setAutoAdvance] = useState<boolean>(() => loadAutoAdvance());
   const [examHistory, setExamHistory] = useState<ExamAttempt[]>(() => loadExamHistory());

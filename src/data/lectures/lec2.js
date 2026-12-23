@@ -91,7 +91,9 @@ const lec2 = {
       "type": "tf",
       "topic": "Hypothetical Opcodes",
       "slideRef": "Ch. 3, p. 16",
-      "statement": "In the hypothetical machine partial opcode list, binary 0001 represents Store AC to memory.",
+      "diagramId": "l2-hypo-formats",
+      "diagramCaption": "Ch. 3, p. 16 — Hypothetical 16-bit instruction & integer formats",
+      "statement": "Using the opcode mapping (0001 = Load AC, 0010 = Store AC, 0101 = Add to AC) with a 4-bit leading opcode, hexadecimal instruction 1940 represents Store AC to memory address 940.",
       "answer": false,
       "wrongSegment": "Store AC to memory",
       "correction": "Load AC from memory",
@@ -99,7 +101,7 @@ const lec2 = {
         "Add to AC from memory",
         "Subtract from AC"
       ],
-      "explanation": "0001 = Load AC from memory, 0010 = Store AC to memory, and 0101 = Add to AC from memory."
+      "explanation": "The first hex digit of 1940 is 1 (binary 0001), which means Load AC from memory address 940. Store AC is 0010 (hex 2) and Add to AC is 0101 (hex 5)."
     },
     {
       "id": "l2-tf-7",
@@ -331,7 +333,9 @@ const lec2 = {
       "type": "tf",
       "topic": "Hypothetical Opcode Encoding",
       "slideRef": "Ch. 3, p. 16–18",
-      "statement": "In the hypothetical 16-bit machine, hexadecimal instruction 5941 uses binary opcode 0010 to store AC into memory location 941.",
+      "diagramId": "l2-hypo-formats",
+      "diagramCaption": "Ch. 3, p. 16 — Hypothetical 16-bit instruction & integer formats",
+      "statement": "Given the opcode mapping (hex 1 = Load AC, hex 2 = Store AC, hex 5 = Add to AC) and a 4-bit leading opcode, hexadecimal instruction 5941 uses binary opcode 0010 to store AC into memory location 941.",
       "answer": false,
       "wrongSegment": "0010 to store AC into",
       "correction": "0101 to add to AC from",
@@ -383,7 +387,9 @@ const lec2 = {
       "type": "match",
       "topic": "Interrupts & Opcodes",
       "slideRef": "Ch. 3, p. 16 & 21",
-      "prompt": "Match each Lecture 2 item on the left with its exact description or example on the right.",
+      "diagramId": "l2-hypo-formats",
+      "diagramCaption": "Ch. 3, p. 16 — 4-bit opcode + 12-bit address layout",
+      "prompt": "Using the hypothetical opcode mapping (hex 1 = Load AC, hex 2 = Store AC, hex 5 = Add to AC) and the 4-bit opcode format below, match each item on the left with its exact description or example on the right.",
       "pairs": [
         {
           "id": "l2m2-1",
@@ -419,7 +425,9 @@ const lec2 = {
       "type": "match",
       "topic": "Execute Cycle & Instruction Trace",
       "slideRef": "Ch. 3, p. 15–18",
-      "prompt": "Match each Execute Cycle category or hypothetical instruction on the left with its exact meaning on the right.",
+      "diagramId": "l2-hypo-formats",
+      "diagramCaption": "Ch. 3, p. 16 — 4-bit opcode + 12-bit address layout",
+      "prompt": "Using the hypothetical opcode mapping (0001 = Load AC, 0010 = Store AC, 0101 = Add to AC) and the 4-bit opcode format below, match each Execute Cycle category or instruction on the left with its exact meaning on the right.",
       "pairs": [
         {
           "id": "l2m3-1",
@@ -531,7 +539,7 @@ const lec2 = {
       "slideRef": "Ch. 3, p. 19 & 23–24",
       "diagramId": "l2-program-timing",
       "diagramCaption": "Ch. 3, p. 24 — Program Flow Control timing (Segments 1–5)",
-      "prompt": "Using the timing diagram above (and the Instruction Cycle state diagram), match each segment or loop label with its exact meaning.",
+      "prompt": "Using the timing diagram below (and the Instruction Cycle state diagram), match each segment or loop label with its exact meaning.",
       "pairs": [
         {
           "id": "l2m6-1",
@@ -653,7 +661,9 @@ const lec2 = {
       "type": "fill",
       "topic": "Hypothetical Opcode Table",
       "slideRef": "Ch. 3, p. 16",
-      "sentence": "In the hypothetical 16-bit machine, hexadecimal opcode 2 (binary 0010) means _____ memory.",
+      "diagramId": "l2-hypo-formats",
+      "diagramCaption": "Ch. 3, p. 16 — Hypothetical 16-bit instruction & integer formats",
+      "sentence": "Given opcodes (0001 = Load AC, 0010 = Store AC, 0101 = Add to AC) and a 4-bit leading opcode, hexadecimal instruction 2941 means _____ memory address 941.",
       "options": [
         "Store AC to",
         "Load AC from",
@@ -661,7 +671,7 @@ const lec2 = {
         "Subtract AC from"
       ],
       "correctOption": "Store AC to",
-      "explanation": "The three partial opcodes are 0001 (Load AC), 0010 (Store AC), and 0101 (Add to AC)."
+      "explanation": "The first hex digit of 2941 is 2 (binary 0010), which corresponds to Store AC to memory address 941."
     },
     {
       "id": "l2-fill-7",
