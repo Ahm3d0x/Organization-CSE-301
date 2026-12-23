@@ -24,6 +24,12 @@ import {
   isRecordAnswered,
   shuffleArray,
 } from '../utils/examEngine';
+import {
+  applyShuffleOrder,
+  resolveQuestionIndex,
+  sanitizePracticeSession,
+} from '../utils/practiceSession';
+import { loadPracticeSession, savePracticeSession } from '../utils/storage';
 import { BottomSheet } from './BottomSheet';
 import { ConfirmModal } from './Modal';
 import { QuestionCard } from './QuestionCard';
@@ -69,12 +75,34 @@ export function PracticeView({
   onToggleBookmark,
   onBulkResetIds,
 }: PracticeViewProps) {
-  const [lectureFilter, setLectureFilter] = useState<string>('all');
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const initialSessionRef = useRef<ReturnType<typeof sanitizePracticeSession> | null>(null);
+  if (initialSessionRef.current === null) {
+    initialSessionRef.current = sanitizePracticeSession(
+      loadPracticeSession(),
+      lectures.map((l) => l.id)
+    );
+  }
+  const initialSession = initialSessionRef.current;
+
+  const [lectureFilter, setLectureFilter] = useState<string>(initialSession.lectureFilter);
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>(initialSession.typeFilter);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialSession.statusFilter);
   const [retrySubsetIds, setRetrySubsetIds] = useState<string[] | null>(null);
-  const [shuffledOrder, setShuffledOrder] = useState<string[] | null>(null);
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [shuffledOrder, setShuffledOrder] = useState<string[] | null>(
+    initialSession.shuffledOrder
+  );
+  const [currentIndex, setCurrentIndex] = useState<number>(() => {
+    const initialFiltered = filterQuestions(allQuestions, {
+      lectureId: initialSession.lectureFilter,
+      type: initialSession.typeFilter,
+      status: initialSession.statusFilter,
+      answers,
+      bookmarks,
+      retrySubsetIds: null,
+    });
+    const initialVisible = applyShuffleOrder(initialFiltered, initialSession.shuffledOrder);
+    return resolveQuestionIndex(initialVisible, initialSession.questionId);
+  });
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [mapOpen, setMapOpen] = useState(false);
@@ -116,11 +144,10 @@ export function PracticeView({
   );
 
   // Preserve manual shuffle ordering across renders
-  const visibleQuestions = useMemo(() => {
-    if (!shuffledOrder) return filteredBase;
-    const rank = new Map(shuffledOrder.map((id, i) => [id, i]));
-    return [...filteredBase].sort((a, b) => (rank.get(a.id) ?? 9999) - (rank.get(b.id) ?? 9999));
-  }, [filteredBase, shuffledOrder]);
+  const visibleQuestions = useMemo(
+    () => applyShuffleOrder(filteredBase, shuffledOrder),
+    [filteredBase, shuffledOrder]
+  );
 
   // Keep index valid when list shrinks
   useEffect(() => {
@@ -132,6 +159,17 @@ export function PracticeView({
   }, [visibleQuestions.length, currentIndex]);
 
   const currentQuestion = visibleQuestions[currentIndex] ?? null;
+
+  // Persist last viewed question & filters so reopening resumes at the exact spot
+  useEffect(() => {
+    savePracticeSession({
+      questionId: currentQuestion?.id ?? null,
+      lectureFilter,
+      typeFilter,
+      statusFilter,
+      shuffledOrder,
+    });
+  }, [currentQuestion?.id, lectureFilter, typeFilter, statusFilter, shuffledOrder]);
 
   // Overall progress stats (scoped to active lecture filter for quick clarity)
   const scopeQuestions = useMemo(

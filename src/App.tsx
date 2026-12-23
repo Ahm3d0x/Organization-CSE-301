@@ -10,17 +10,20 @@ import type {
   Question,
 } from './types/quiz';
 import {
+  loadActiveTab,
   loadAutoAdvance,
   loadBookmarks,
   loadExamHistory,
   loadMicroOpsProgress,
   loadPracticeAnswers,
+  saveActiveTab,
   saveAutoAdvance,
   saveBookmarks,
   saveExamHistory,
   saveMicroOpsProgress,
   savePracticeAnswers,
 } from './utils/storage';
+import { sanitizeActiveTab } from './utils/practiceSession';
 import type { GradingResult, MicroOpsProgressRecord } from './types/microOps';
 import { PracticeView } from './components/PracticeView';
 import { ExamsView } from './components/ExamsView';
@@ -41,7 +44,9 @@ const TABS: { id: ActiveTab; label: string }[] = [
 ];
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('practice');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
+    sanitizeActiveTab(loadActiveTab())
+  );
   const [answers, setAnswers] = useState<Record<string, AnswerRecord>>(() =>
     loadPracticeAnswers()
   );
@@ -51,6 +56,10 @@ export default function App() {
   const [microOpsProgress, setMicroOpsProgress] = useState<
     Record<string, MicroOpsProgressRecord>
   >(() => loadMicroOpsProgress());
+
+  useEffect(() => {
+    saveActiveTab(activeTab);
+  }, [activeTab]);
 
   useEffect(() => {
     savePracticeAnswers(answers);

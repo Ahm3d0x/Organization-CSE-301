@@ -405,59 +405,59 @@ function renderDiagramSvg(id: string, prefix: string): React.ReactNode {
 
     case 'l2-hypo-bits-ruler':
       return (
-        <svg viewBox="0 0 540 132" className="h-auto w-full" role="img" aria-label="16-bit word bit-position ruler (bits 0 through 15)">
-          <text x="270" y="18" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={SLATE}>16-Bit Word Layout (Bit Positions 0 … 15)</text>
+        <svg viewBox="0 0 540 154" className="h-auto w-full" role="img" aria-label="16-bit word bit-position ruler (bits 0 through 15)">
+          <text x="270" y="19" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={SLATE}>16-Bit Word Layout (Bit Positions 0 … 15)</text>
           {/* Top grouping ruler: bit 0 | bits 1–15 */}
-          <line x1="30" y1="30" x2="60" y2="30" stroke={LIGHT} strokeWidth="1.3" />
-          <text x="45" y="27" textAnchor="middle" fontSize="8.5" fill={MUTED}>1 bit</text>
-          <line x1="60" y1="30" x2="510" y2="30" stroke={LIGHT} strokeWidth="1.3" />
-          <text x="285" y="27" textAnchor="middle" fontSize="8.5" fill={MUTED}>bits 1–15 (15 bits)</text>
+          <text x="45" y="38" textAnchor="middle" fontSize="8.5" fill={MUTED}>1 bit</text>
+          <line x1="30" y1="43" x2="58" y2="43" stroke={LIGHT} strokeWidth="1.3" />
+          <text x="285" y="38" textAnchor="middle" fontSize="8.5" fill={MUTED}>bits 1–15 (15 bits)</text>
+          <line x1="62" y1="43" x2="510" y2="43" stroke={LIGHT} strokeWidth="1.3" />
           {Array.from({ length: 16 }).map((_, i) => (
             <g key={i}>
               <rect
                 x={30 + i * 30}
-                y="50"
+                y="66"
                 width="30"
                 height="34"
                 fill="#FFFFFF"
                 stroke={SLATE}
                 strokeWidth="1.2"
               />
-              <text x={45 + i * 30} y="45" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fill={MUTED}>{i}</text>
-              <text x={45 + i * 30} y="71" textAnchor="middle" fontSize="10" fontFamily="monospace" fill={LIGHT}>?</text>
+              <text x={45 + i * 30} y="60" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fill={MUTED}>{i}</text>
+              <text x={45 + i * 30} y="87" textAnchor="middle" fontSize="10" fontFamily="monospace" fill={LIGHT}>?</text>
             </g>
           ))}
           {/* Bottom grouping ruler: bits 0–3 | bits 4–15 */}
-          <line x1="30" y1="98" x2="150" y2="98" stroke={AMBER} strokeWidth="1.6" />
-          <text x="90" y="116" textAnchor="middle" fontSize="10" fontWeight="600" fill={AMBER}>bits 0–3 (4 bits)</text>
-          <line x1="150" y1="98" x2="510" y2="98" stroke={TEAL} strokeWidth="1.6" />
-          <text x="330" y="116" textAnchor="middle" fontSize="10" fontWeight="600" fill={TEAL}>bits 4–15 (12 bits)</text>
+          <line x1="30" y1="115" x2="148" y2="115" stroke={AMBER} strokeWidth="1.6" />
+          <text x="90" y="134" textAnchor="middle" fontSize="10" fontWeight="600" fill={AMBER}>bits 0–3 (4 bits)</text>
+          <line x1="152" y1="115" x2="510" y2="115" stroke={TEAL} strokeWidth="1.6" />
+          <text x="330" y="134" textAnchor="middle" fontSize="10" fontWeight="600" fill={TEAL}>bits 4–15 (12 bits)</text>
         </svg>
       );
 
     case 'l2-hypo-formats':
       return (
-        <svg viewBox="0 0 540 160" className="h-auto w-full" role="img" aria-label="Hypothetical 16-bit machine instruction and integer formats">
+        <svg viewBox="0 0 540 172" className="h-auto w-full" role="img" aria-label="Hypothetical 16-bit machine instruction and integer formats">
           {/* Instruction Format */}
-          <text x="270" y="20" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={SLATE}>Instruction Format (16 bits)</text>
-          <text x="50" y="38" fontSize="10" fontFamily="monospace" fill={MUTED}>0</text>
-          <text x="162" y="38" fontSize="10" fontFamily="monospace" fill={MUTED}>3</text>
-          <text x="174" y="38" fontSize="10" fontFamily="monospace" fill={MUTED}>4</text>
-          <text x="480" y="38" fontSize="10" fontFamily="monospace" fill={MUTED}>15</text>
-          <rect x="46" y="42" width="124" height="32" fill={AMBER_SOFT} stroke={SLATE} strokeWidth="1.5" />
-          <text x="108" y="62" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={SLATE}>Opcode (4 bits)</text>
-          <rect x="170" y="42" width="324" height="32" fill={TEAL_SOFT} stroke={SLATE} strokeWidth="1.5" />
-          <text x="332" y="62" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={TEAL}>Address (12 bits)</text>
+          <text x="270" y="21" textAnchor="middle" fontSize="12" fontWeight="700" fill={SLATE}>Instruction Format (16 bits)</text>
+          <text x="50" y="40" textAnchor="start" fontSize="10" fontFamily="monospace" fill={MUTED}>0</text>
+          <text x="165" y="40" textAnchor="end" fontSize="10" fontFamily="monospace" fill={MUTED}>3</text>
+          <text x="175" y="40" textAnchor="start" fontSize="10" fontFamily="monospace" fill={MUTED}>4</text>
+          <text x="490" y="40" textAnchor="end" fontSize="10" fontFamily="monospace" fill={MUTED}>15</text>
+          <rect x="46" y="45" width="124" height="34" fill={AMBER_SOFT} stroke={SLATE} strokeWidth="1.5" />
+          <text x="108" y="66" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={SLATE}>Opcode (4 bits)</text>
+          <rect x="170" y="45" width="324" height="34" fill={TEAL_SOFT} stroke={SLATE} strokeWidth="1.5" />
+          <text x="332" y="66" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={TEAL}>Address (12 bits)</text>
 
           {/* Integer Format */}
-          <text x="270" y="104" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={SLATE}>Integer Format (16 bits)</text>
-          <text x="50" y="122" fontSize="10" fontFamily="monospace" fill={MUTED}>0</text>
-          <text x="82" y="122" fontSize="10" fontFamily="monospace" fill={MUTED}>1</text>
-          <text x="480" y="122" fontSize="10" fontFamily="monospace" fill={MUTED}>15</text>
-          <rect x="46" y="126" width="32" height="30" fill={ROSE_SOFT} stroke={SLATE} strokeWidth="1.5" />
-          <text x="62" y="145" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={ROSE}>S</text>
-          <rect x="78" y="126" width="416" height="30" fill={SAND} stroke={SLATE} strokeWidth="1.5" />
-          <text x="286" y="145" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={SLATE}>Magnitude (15 bits)</text>
+          <text x="270" y="109" textAnchor="middle" fontSize="12" fontWeight="700" fill={SLATE}>Integer Format (16 bits)</text>
+          <text x="62" y="128" textAnchor="middle" fontSize="10" fontFamily="monospace" fill={MUTED}>0</text>
+          <text x="83" y="128" textAnchor="start" fontSize="10" fontFamily="monospace" fill={MUTED}>1</text>
+          <text x="490" y="128" textAnchor="end" fontSize="10" fontFamily="monospace" fill={MUTED}>15</text>
+          <rect x="46" y="133" width="32" height="32" fill={ROSE_SOFT} stroke={SLATE} strokeWidth="1.5" />
+          <text x="62" y="153" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={ROSE}>S</text>
+          <rect x="78" y="133" width="416" height="32" fill={SAND} stroke={SLATE} strokeWidth="1.5" />
+          <text x="286" y="153" textAnchor="middle" fontSize="11.5" fontWeight="700" fill={SLATE}>Magnitude (15 bits)</text>
         </svg>
       );
 

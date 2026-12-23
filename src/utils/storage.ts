@@ -1,5 +1,9 @@
-import type { AnswerRecord, ExamAttempt } from '../types/quiz';
+import type { ActiveTab, AnswerRecord, ExamAttempt } from '../types/quiz';
 import type { MicroOpsProgressRecord } from '../types/microOps';
+import {
+  DEFAULT_PRACTICE_SESSION,
+  type PracticeSessionState,
+} from './practiceSession';
 
 const KEYS = {
   answers: 'cse301_practice_answers_v1',
@@ -7,6 +11,8 @@ const KEYS = {
   autoAdvance: 'cse301_auto_advance_v1',
   examHistory: 'cse301_exam_history_v1',
   microOps: 'cse301_microops_v1',
+  practiceSession: 'cse301_practice_session_v1',
+  activeTab: 'cse301_active_tab_v1',
 };
 
 function readJson<T>(key: string, fallback: T): T {
@@ -67,4 +73,20 @@ export function saveMicroOpsProgress(
   progress: Record<string, MicroOpsProgressRecord>
 ): void {
   writeJson(KEYS.microOps, progress);
+}
+
+export function loadPracticeSession(): unknown {
+  return readJson<PracticeSessionState>(KEYS.practiceSession, DEFAULT_PRACTICE_SESSION);
+}
+
+export function savePracticeSession(state: PracticeSessionState): void {
+  writeJson(KEYS.practiceSession, state);
+}
+
+export function loadActiveTab(): unknown {
+  return readJson<ActiveTab>(KEYS.activeTab, 'practice');
+}
+
+export function saveActiveTab(tab: ActiveTab): void {
+  writeJson(KEYS.activeTab, tab);
 }

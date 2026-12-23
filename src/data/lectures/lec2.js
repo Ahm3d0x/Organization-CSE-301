@@ -61,17 +61,17 @@ const lec2 = {
       "type": "tf",
       "topic": "Hypothetical Machine Format",
       "slideRef": "Ch. 3, p. 16",
-      "diagramId": "l2-hypo-bits-ruler",
-      "diagramCaption": "Ch. 3, p. 16 — 16-bit word field positions",
-      "statement": "The hypothetical 16-bit machine instruction format consists of a 12-bit opcode and a 4-bit address field.",
+      "diagramId": "l2-hypo-formats",
+      "diagramCaption": "Ch. 3, p. 16 — Hypothetical 16-bit instruction & integer formats",
+      "statement": "With the 16-bit instruction format shown below (4-bit opcode in bits 0–3 and 12-bit address in bits 4–15), the address field can reference up to 2,048 distinct memory words.",
       "answer": false,
-      "wrongSegment": "12-bit opcode and a 4-bit address",
-      "correction": "4-bit opcode and a 12-bit address",
+      "wrongSegment": "2,048 distinct memory words",
+      "correction": "4,096 distinct memory words",
       "distractorCorrections": [
-        "8-bit opcode and an 8-bit address",
-        "6-bit opcode and a 10-bit address"
+        "1,024 distinct memory words",
+        "65,536 distinct memory words"
       ],
-      "explanation": "Bits 0–3 (4 bits) hold the Opcode, and bits 4–15 (12 bits) hold the Address."
+      "explanation": "A 12-bit address field (bits 4–15) can address 2¹² = 4,096 distinct memory words (000₁₆–FFF₁₆), not 2,048 (which is 2¹¹). The 4-bit opcode encodes 2⁴ = 16 distinct operations."
     },
     {
       "id": "l2-tf-5",
@@ -79,11 +79,11 @@ const lec2 = {
       "type": "tf",
       "topic": "Hypothetical Integer Format",
       "slideRef": "Ch. 3, p. 16",
-      "diagramId": "l2-hypo-bits-ruler",
-      "diagramCaption": "Ch. 3, p. 16 — 16-bit word bit positions",
-      "statement": "In the hypothetical machine integer format, bit 0 is the sign bit (S) and bits 1–15 store the 15-bit magnitude.",
+      "diagramId": "l2-hypo-formats",
+      "diagramCaption": "Ch. 3, p. 16 — Hypothetical 16-bit instruction & integer formats",
+      "statement": "With the sign-magnitude integer format shown below (1 sign bit at position 0 and 15 magnitude bits at positions 1–15), the largest positive integer it can represent is 2¹⁵ − 1 (32,767).",
       "answer": true,
-      "explanation": "Correct — the 16-bit integer word uses sign-magnitude representation with bit 0 as S and bits 1–15 as Magnitude."
+      "explanation": "Correct — bit 0 holds the sign (S), leaving 15 magnitude bits (bits 1–15), so positive integers range from 0 up to 2¹⁵ − 1 = 32,767 (full range −32,767 to +32,767)."
     },
     {
       "id": "l2-tf-6",
