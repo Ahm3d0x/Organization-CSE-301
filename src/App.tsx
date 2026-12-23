@@ -205,8 +205,16 @@ export default function App() {
         {activeTab === 'cheatsheet' && <CheatSheetView sections={typedCheatSheet} />}
       </main>
 
-      <footer className="border-t border-[#E6E2D8] bg-white py-3 text-center text-xs text-[#64748B]">
-        © 2026 CSE 301 Exam Prep
+      <footer className="border-t border-[#E6E2D8] bg-white py-3 text-center text-xs text-[#475569]">
+        © 2026 · Made by{' '}
+        <a
+          href="https://github.com/Ahm3d0x"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-[#0F766E] hover:underline"
+        >
+          Ahmed Attia
+        </a>
       </footer>
     </div>
   );
