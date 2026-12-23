@@ -561,9 +561,9 @@ const lec6 = {
       "id": "l6-match-7",
       "lectureId": "lec6",
       "type": "match",
-      "topic": "Slide Examples: Register Transfer Effect",
+      "topic": "Addressing Modes: Register Transfer Effect",
       "slideRef": "Ch. 13, p. 4–8",
-      "prompt": "Match each slide example instruction on the left with the exact operation it performs on AC on the right.",
+      "prompt": "Match each addressing-mode instruction on the left with the exact operation it performs on AC on the right.",
       "pairs": [
         {
           "id": "l6m7-1",

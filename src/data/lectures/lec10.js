@@ -240,17 +240,17 @@ const lec10 = {
       "id": "l10-match-4",
       "lectureId": "lec10",
       "type": "match",
-      "topic": "Active Control Signals Table",
-      "slideRef": "Ch. 20, p. 22",
-      "prompt": "Match each subcycle timing step to its active control signals.",
+      "topic": "Subcycle Micro-Operation Purposes",
+      "slideRef": "Ch. 20, p. 11–14",
+      "prompt": "Match each subcycle micro-operation step on the left with the exact role it performs on the right.",
       "pairs": [
-        { "id": "l10-m4-1", "left": "Fetch t₁: MAR ← [PC]", "right": "C₂" },
-        { "id": "l10-m4-2", "left": "Indirect t₁: MAR ← [IR-address]", "right": "C₁₄" },
-        { "id": "l10-m4-3", "left": "Fetch/Indirect t₂: MBR ← Memory", "right": "C₀, CR, C₅" },
-        { "id": "l10-m4-4", "left": "Fetch/Indirect t₃: IR ← [MBR]", "right": "C₄" },
-        { "id": "l10-m4-5", "left": "Interrupt t₃: Memory ← [MBR]", "right": "C₀, CW, C₁₂" }
+        { "id": "l10-m4-1", "left": "Fetch t₁: MAR ← [PC]", "right": "Places next instruction address onto address bus" },
+        { "id": "l10-m4-2", "left": "Fetch t₂: MBR ← Memory, PC ← [PC] + 1", "right": "Reads instruction word while advancing PC" },
+        { "id": "l10-m4-3", "left": "Fetch t₃: IR ← [MBR]", "right": "Moves fetched instruction into IR for decoding" },
+        { "id": "l10-m4-4", "left": "Indirect t₃: IR-address ← [MBR]", "right": "Replaces indirect pointer with effective address" },
+        { "id": "l10-m4-5", "left": "Interrupt t₁: MBR ← [PC]", "right": "Stages return address in MBR before saving to memory" }
       ],
-      "explanation": "Note that Interrupt t₁ activates C₁ (MBR ← [PC]), while CR reads from and CW writes to the system bus."
+      "explanation": "Every subcycle micro-operation moves data step-by-step while respecting bus/register read-write conflict rules (e.g., MBR ← Memory and IR ← [MBR] cannot share the same cycle)."
     },
     {
       "id": "l10-match-5",

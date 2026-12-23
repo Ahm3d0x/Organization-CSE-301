@@ -291,9 +291,9 @@ const lec1 = {
       "id": "l1-tf-20",
       "lectureId": "lec1",
       "type": "tf",
-      "topic": "Worked Performance Example",
+      "topic": "MIPS vs. Programs-per-Second",
       "slideRef": "Ch. 2, p. 25",
-      "statement": "In the 400-MHz processor example running a 2-million instruction program with average CPI = 2.24, the MIPS rate (Rₘ ≈ 178) is twice the programs-per-second rate (Rₚ ≈ 89).",
+      "statement": "For a 400-MHz processor running a 2-million-instruction program with average CPI = 2.24, the MIPS rate (Rₘ ≈ 178) is twice the programs-per-second rate (Rₚ ≈ 89).",
       "answer": true,
       "explanation": "Correct — Rₘ = 400 / 2.24 ≈ 178 MIPS and Rₚ = 400 / (2.24 × 2) ≈ 89 PPS because each program executes 2 million instructions."
     },
@@ -503,37 +503,37 @@ const lec1 = {
       "id": "l1-match-5",
       "lectureId": "lec1",
       "type": "match",
-      "topic": "Worked 400-MHz Example Mix",
-      "slideRef": "Ch. 2, p. 25",
-      "prompt": "Match each instruction category or result from the Lecture 1 worked example (400 MHz, 2M instructions) with its exact value.",
+      "topic": "Performance Trade-offs & Relationships",
+      "slideRef": "Ch. 2, p. 21–28",
+      "prompt": "Match each performance scenario or concept on the left with its correct effect or property on the right.",
       "pairs": [
         {
           "id": "l1m5-1",
-          "left": "Arithmetic & logic",
-          "right": "CPI = 1, mix = 60%"
+          "left": "Clock frequency (f) doubles",
+          "right": "Clock cycle duration (τ) is halved"
         },
         {
           "id": "l1m5-2",
-          "left": "Load/store (cache hit)",
-          "right": "CPI = 2, mix = 18%"
+          "left": "Average CPI rises (same I_c and f)",
+          "right": "Total program execution time (Tₚ) increases"
         },
         {
           "id": "l1m5-3",
-          "left": "Branch",
-          "right": "CPI = 4, mix = 12%"
+          "left": "Comparing raw MIPS across ISAs",
+          "right": "Misleading because work per instruction differs"
         },
         {
           "id": "l1m5-4",
-          "left": "Load/store (cache miss)",
-          "right": "CPI = 8, mix = 10%"
+          "left": "Higher SPEC ratio (rₓ = Trefₓ / Tsutₓ)",
+          "right": "Faster system under test (smaller Tsutₓ)"
         },
         {
           "id": "l1m5-5",
-          "left": "Overall average CPI / Rₘ / Rₚ",
-          "right": "CPI = 2.24, Rₘ ≈ 178, Rₚ ≈ 89"
+          "left": "Work vs. Time assessment",
+          "right": "Time is universal; Work is system-specific"
         }
       ],
-      "explanation": "Weighted sum: 0.60 + 0.36 + 0.48 + 0.80 = 2.24. Then Rₘ = 400 / 2.24 ≈ 178 MIPS and Rₚ = 178 / 2 ≈ 89 PPS."
+      "explanation": "Performance = Work / Time, τ = 1 / f, Tₚ = (I_c × CPI) / f, and rₓ = Trefₓ / Tsutₓ. Raw MIPS cannot fairly compare different instruction sets (e.g., CISC vs. RISC)."
     },
     {
       "id": "l1-match-6",

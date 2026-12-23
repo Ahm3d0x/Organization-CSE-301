@@ -209,7 +209,9 @@ const lec2 = {
       "type": "tf",
       "topic": "6-Step Trace Memory Result",
       "slideRef": "Ch. 3, p. 18",
-      "statement": "After executing Load 940, Add 941, and Store 941 in the hypothetical machine trace, memory location 941 holds 0005 while location 940 still holds 0003.",
+      "diagramId": "l2-hypo-memory-init",
+      "diagramCaption": "Ch. 3, p. 18 — Initial memory & opcode state",
+      "statement": "Given Mem[940] = 0003 and Mem[941] = 0002, after executing Load 940, Add 941, and Store 941, memory location 941 holds 0005 while location 940 still holds 0003.",
       "answer": true,
       "explanation": "Correct — Load and Add read [940] and [941] without modifying them; only Store 941 writes the sum 0005 into location 941."
     },
@@ -527,7 +529,9 @@ const lec2 = {
       "type": "match",
       "topic": "Program Flow & State Diagram Loops",
       "slideRef": "Ch. 3, p. 19 & 23–24",
-      "prompt": "Match each timing segment or state-diagram loop label with its exact meaning.",
+      "diagramId": "l2-program-timing",
+      "diagramCaption": "Ch. 3, p. 24 — Program Flow Control timing (Segments 1–5)",
+      "prompt": "Using the timing diagram above (and the Instruction Cycle state diagram), match each segment or loop label with its exact meaning.",
       "pairs": [
         {
           "id": "l2m6-1",
